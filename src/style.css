@@ -1,0 +1,85 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+
+:root {
+  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --bg: #eceff3; --panel: #fff; --panel-2: #e7eaef; --line: #c8ced7; --text: #0a0d12; --muted: #3d4756;
+  --accent: #0f8a00; --accent-ink: #fff; --accent-soft: #dcf1d6; --danger: #b01a21; --danger-soft: #fbdcdc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #090c10; --panel: #161b22; --panel-2: #222a34; --line: #3b4553; --text: #f4f6f9; --muted: #b4bfcc;
+    --accent: #4fd14d; --accent-ink: #04190a; --accent-soft: #183a1d; --danger: #ff8a8f; --danger-soft: #45191c;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; } /* so classes like .btn (display: inline-flex) can still be hidden */
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-feature-settings: "cv11"; letter-spacing: -0.006em; }
+a { color: inherit; }
+b, strong { font-weight: 600; }
+button, input, select, textarea { font-family: inherit; }
+
+/* Line icons (svg built by icon() in the pages) */
+.ic { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+
+/* Tooltip (ui.js turns every title="" into this) */
+.tip { position: fixed; z-index: 1000; max-width: 320px; padding: 6px 9px; border-radius: 7px; background: #111827; color: #f9fafb;
+  font-size: 12px; line-height: 1.45; font-weight: 400; white-space: pre-line; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+  opacity: 0; transform: translateY(2px); transition: opacity .12s, transform .12s; }
+.tip.show { opacity: 1; transform: none; }
+@media (prefers-color-scheme: dark) { .tip { background: #f3f4f6; color: #111827; } }
+
+/* top bar */
+.top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1200px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none; }
+.logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13px; }
+nav { display: flex; gap: 4px; }
+nav a { padding: 6px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--text); }
+nav a.active { background: var(--panel-2); color: var(--text); }
+
+main { max-width: 1200px; margin: 0 auto; padding: 20px 16px; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; margin: 0; }
+.sub { color: var(--muted); font-size: 13px; margin: 4px 0 16px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.card.flush { padding: 0; overflow: hidden; }
+
+input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; width: 100%; }
+input:focus { outline: none; border-color: var(--accent); }
+
+.btn { font: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { background: var(--panel-2); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(.95); }
+.btn.danger { color: var(--danger); }
+.btn.sm { padding: 4px 9px; font-size: 12px; }
+.btn.primary { font-weight: 500; }
+/* Square icon-only button */
+.ibtn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.ibtn:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.ibtn:disabled { opacity: .35; cursor: not-allowed; }
+.ibtn.done { color: var(--accent); }
+
+.badge { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; background: var(--panel-2); color: var(--muted); }
+.badge.ok { background: var(--accent-soft); color: var(--accent); }
+
+.note { border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 10px; }
+.note.err { background: var(--danger-soft); color: var(--danger); }
+.note.ok { background: var(--panel-2); }
+.err-text { color: var(--danger); }
+
+/* On/off switch */
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; user-select: none; }
+.switch input { display: none; }
+.switch .knob { width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+.switch .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+.switch input:checked + .knob { background: var(--accent); }
+.switch input:checked + .knob::after { left: 16px; }
+.switch.disabled { opacity: .5; cursor: not-allowed; }
+.empty { padding: 40px 16px; text-align: center; color: var(--muted); }

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stats</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/ui.js" defer></script>
+<style>
+  .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .head .grow { flex: 1; }
+  .range { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .range button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--muted); padding: 5px 12px; cursor: pointer; }
+  .range button + button { border-left: 1px solid var(--line); }
+  .range button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 24px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .tile .l { font-size: 12px; color: var(--muted); }
+  .tile .v { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; margin-top: 2px; }
+  .tile .s { font-size: 12px; color: var(--muted); }
+
+  section { margin-bottom: 28px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .desc { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+  .blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .block { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .block.wide { grid-column: 1 / -1; }
+  .block h3 { font-size: 13px; font-weight: 600; margin: 0; }
+  .block .note { font-size: 12px; color: var(--muted); margin: 0; padding: 0; background: none; }
+  .block .empty-b { color: var(--muted); font-size: 13px; padding: 12px 0 4px; }
+
+  /* Horizontal bars: label · bar · value */
+  .bars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr auto; gap: 4px 10px; align-items: center; margin-top: 10px; font-size: 13px; }
+  .bars .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .bars .track { height: 10px; }
+  .bars .fill { height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .bars .val { font-size: 12px; color: var(--muted); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .bars .row { display: contents; }
+  .bars .row:hover .lab, .bars .row:hover .val { color: var(--text); }
+  .bars .row:hover .fill { filter: brightness(1.1); }
+
+  /* Columns: one bar per day/hour */
+  .cols { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 140px; margin-top: 22px; border-bottom: 1px solid var(--line); }
+  .cols .max { position: absolute; left: 0; right: 0; top: 0; border-top: 1px dashed var(--line); }
+  .cols .max span { position: absolute; top: -17px; left: 0; font-size: 11px; color: var(--muted); }
+  .cols .c { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 0; cursor: default; }
+  .cols .c i { display: block; width: 100%; max-width: 28px; margin: 0 auto; background: var(--accent); border-radius: 4px 4px 0 0; }
+  .cols .c:hover i { filter: brightness(1.15); }
+  .cols .c.zero i { height: 0; }
+  .xl { display: flex; gap: 2px; margin-top: 4px; }
+  .xl span { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; overflow: visible; }
+
+  table.t { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  table.t th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.t td { padding: 6px 8px; border-bottom: 1px solid var(--panel-2); font-variant-numeric: tabular-nums; }
+  table.t tr:last-child td { border-bottom: 0; }
+  table.t td:not(:first-child), table.t th:not(:first-child) { text-align: right; }
+  .tscroll { overflow-x: auto; }
+
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } .blocks { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="/"><span class="logo">U</span>Upwork Jobs</a>
+  <nav><a href="/">Jobs</a><a href="/feeds">Feeds</a><a href="/profiles">Profiles</a><a href="/stats" class="active">Stats</a><a href="/integrations">Integrations</a></nav>
+</div></header>
+<main>
+  <div class="head">
+    <h1>Stats</h1>
+    <span class="muted small grow" id="updated"></span>
+    <div class="range" id="range">
+      <button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button><button data-days="0">All time</button>
+    </div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div id="sections"><div class="empty">Loading…</div></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function el(tag, cls, ...kids) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    for (const k of kids) if (k != null && k !== false) e.append(k);
+    return e;
+  }
+  let days = Number(new URLSearchParams(location.search).get("days") ?? 30);
+  if (![0, 7, 30, 90].includes(days)) days = 30;
+
+  function barsBlock(b) {
+    if (!b.items.length || b.items.every((x) => !x.value)) return el("div", "empty-b", "Nothing yet in this period");
+    const max = Math.max(...b.items.map((x) => x.value)) || 1;
+    const box = el("div", "bars");
+    for (const x of b.items) {
+      const fill = el("div", "fill"); fill.style.width = (x.value / max) * 100 + "%";
+      if (!x.value) fill.style.minWidth = "0";
+      const row = el("div", "row", el("span", "lab", x.label), el("div", "track", fill), el("span", "val", x.display ?? String(x.value)));
+      row.title = x.tip ? `${x.label}\n${x.tip}` : "";
+      box.append(row);
+    }
+    return box;
+  }
+
+  function columnsBlock(b) {
+    const max = Math.max(...b.items.map((x) => x.value));
+    if (!max) return el("div", "empty-b", "Nothing yet in this period");
+    const cols = el("div", "cols", el("div", "max", el("span", null, String(max))));
+    const xl = el("div", "xl");
+    const every = Math.ceil(b.items.length / 12); // at most ~12 x labels
+    b.items.forEach((x, i) => {
+      const bar = el("i"); bar.style.height = (x.value / max) * 100 + "%";
+      const c = el("div", "c" + (x.value ? "" : " zero"), bar);
+      c.title = x.tip ?? `${x.label}\n${x.value}`;
+      cols.append(c);
+      xl.append(el("span", null, x.label && i % every === 0 ? x.label : ""));
+    });
+    return el("div", null, cols, xl);
+  }
+
+  function tableBlock(b) {
+    if (!b.rows.length) return el("div", "empty-b", "Nothing yet in this period");
+    const t = el("table", "t");
+    t.append(el("thead", null, el("tr", null, ...b.cols.map((c) => el("th", null, c)))));
+    t.append(el("tbody", null, ...b.rows.map((r) => el("tr", null, ...r.map((v) => el("td", null, String(v)))))));
+    return el("div", "tscroll", t);
+  }
+
+  function render(d) {
+    $("tiles").replaceChildren(...d.tiles.map((t) => {
+      const tile = el("div", "tile", el("div", "l", t.label), el("div", "v", t.value), el("div", "s", t.sub));
+      if (t.tip) tile.title = t.tip;
+      return tile;
+    }));
+    $("sections").replaceChildren(...d.sections.map((s) => el("section", null,
+      el("h2", null, s.title), s.desc ? el("p", "desc", s.desc) : null,
+      el("div", "blocks", ...s.blocks.map((b) => {
+        const body = b.type === "bars" ? barsBlock(b) : b.type === "columns" ? columnsBlock(b) : tableBlock(b);
+        const wide = b.type === "columns" && b.items.length > 12 || b.type === "table" && b.cols.length > 4;
+        return el("div", "block" + (wide ? " wide" : ""), el("h3", null, b.title), b.note ? el("p", "note", b.note) : null, body);
+      })))));
+    $("updated").textContent = `Updated ${new Date(d.generatedAt).toLocaleTimeString()}`;
+  }
+
+  async function load() {
+    for (const b of $("range").children) b.classList.toggle("on", Number(b.dataset.days) === days);
+    try {
+      const r = await fetch(`/api/stats?days=${days}&tz=${-new Date().getTimezoneOffset()}`);
+      const text = await r.text();
+      let d;
+      try { d = JSON.parse(text); } catch { throw new Error(r.status === 404 ? "The app doesn't know this page yet. Restart it (Ctrl+C, then npm start)." : `Request failed (${r.status})`); }
+      if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
+      render(d);
+    } catch (e) {
+      $("sections").replaceChildren(el("div", "card", el("div", "note err", e.message)));
+    }
+  }
+  $("range").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    days = Number(b.dataset.days);
+    history.replaceState(null, "", days === 30 ? "/stats" : `/stats?days=${days}`);
+    load();
+  };
+  load();
+  setInterval(load, 60_000);
+</script>
+</body>
+</html>

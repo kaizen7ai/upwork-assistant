@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vollna Feeds</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/ui.js" defer></script>
+<style>
+  .add-title { font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 2fr 1.5fr 130px; gap: 10px; margin-top: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  label.f { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+  select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 100%; }
+  select:focus { outline: none; border-color: var(--accent); }
+  .feed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .feed:last-child { border-bottom: 0; }
+  .feed .info { flex: 1 1 300px; min-width: 0; }
+  .feed .name { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .feed .meta { font-size: 12px; color: var(--muted); }
+  .feed .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .feed.editing { display: block; background: var(--panel-2); }
+  .head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  @media (prefers-color-scheme: dark) { .warn { background: #3a2a10; color: #f0b356; border-color: #6b4f1d; } }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="/"><span class="logo">U</span>Upwork Jobs</a>
+  <nav><a href="/">Jobs</a><a href="/feeds" class="active">Feeds</a><a href="/profiles">Profiles</a><a href="/stats">Stats</a><a href="/integrations">Integrations</a></nav>
+</div></header>
+<main>
+  <div class="head">
+    <h1>Vollna feeds</h1>
+    <span class="muted small" id="credits"></span>
+  </div>
+  <p class="sub">Each feed is one of your Vollna filters, read through the Vollna API. Every job it finds appears on the <a href="/" style="color:var(--accent)">Jobs</a> page.</p>
+
+  <div class="card warn" id="no-token" hidden>
+    <b>Vollna API token is not set.</b> Copy <code>.env.example</code> to <code>.env</code>, paste your token from
+    <a href="https://www.vollna.com/dashboard/team/api-tokens" target="_blank" rel="noreferrer">Vollna → API Tokens</a>, then restart <code>npm start</code>.
+  </div>
+
+  <div class="card" id="add-card">
+    <div class="add-title">Add a Vollna filter</div>
+    <div class="muted small">Pick one of the filters saved in your Vollna account. Checking uses one API credit per new job.</div>
+    <div class="grid">
+      <div><label class="f" for="a-filter">Vollna filter</label><select id="a-filter"><option value="">Loading filters…</option></select></div>
+      <div><label class="f" for="a-name">Name (optional)</label><input id="a-name" placeholder="Defaults to the filter's name"></div>
+      <div><label class="f" for="a-interval">Check every (s)</label><input id="a-interval" type="number" min="60" max="3600" value="60"></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="a-add">Add feed</button>
+      <button class="btn" id="a-reload">Reload filters</button>
+    </div>
+    <div id="a-msg"></div>
+  </div>
+
+  <div class="card flush" id="feeds"><div class="empty">Loading…</div></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let editing = null;   // id of the feed being edited; pauses auto-refresh of the list
+  let filters = [];     // Vollna filters: [{id, name}]
+  let lastFeeds = [];
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function ago(iso) {
+    if (!iso) return "never";
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso.replace(" ", "T") + "Z")) / 1000));
+    if (s < 60) return s + "s ago";
+    if (s < 3600) return Math.round(s / 60) + "m ago";
+    if (s < 86400) return Math.round(s / 3600) + "h ago";
+    return Math.round(s / 86400) + "d ago";
+  }
+
+  async function api(path, method = "GET", body) {
+    const r = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
+    return d;
+  }
+
+  function note(box, kind, content) {
+    box.replaceChildren();
+    if (!content) return;
+    const n = el("div", "note " + kind);
+    n.append(content);
+    box.append(n);
+  }
+
+  async function busy(btn, label, fn) {
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = label;
+    try { await fn(); } finally { btn.disabled = false; btn.textContent = old; }
+  }
+
+  function filterOptions(select, selectedId) {
+    select.replaceChildren();
+    const used = new Set(lastFeeds.map((f) => f.filter_id));
+    if (!filters.length) { select.append(el("option", null, "No filters found in your Vollna account")); select.value = ""; return; }
+    select.append(Object.assign(el("option", null, "Choose a filter…"), { value: "" }));
+    for (const f of filters) {
+      const o = el("option", null, `${f.name}  (#${f.id})${used.has(f.id) && f.id !== selectedId ? " · already added" : ""}`);
+      o.value = f.id;
+      if (f.id === selectedId) o.selected = true;
+      select.append(o);
+    }
+  }
+
+  const filterName = (id) => filters.find((f) => f.id === id)?.name;
+
+  async function loadFilters() {
+    try {
+      filters = (await api("/api/vollna/filters")).filters;
+      filterOptions($("a-filter"));
+      note($("a-msg"), "", null);
+    } catch (e) {
+      $("a-filter").replaceChildren(el("option", null, "Couldn't load filters"));
+      note($("a-msg"), "err", e.message);
+    }
+  }
+
+  // ---------- add ----------
+
+  $("a-reload").onclick = () => busy($("a-reload"), "Loading…", loadFilters);
+
+  $("a-filter").onchange = () => {
+    $("a-name").placeholder = filterName(Number($("a-filter").value)) ?? "Defaults to the filter's name";
+  };
+
+  $("a-add").onclick = () => busy($("a-add"), "Adding…", async () => {
+    try {
+      const { feed } = await api("/api/feeds", "POST", {
+        filterId: Number($("a-filter").value),
+        name: $("a-name").value,
+        intervalSec: Number($("a-interval").value) || 60,
+      });
+      $("a-name").value = "";
+      $("a-interval").value = 60;
+      note($("a-msg"), "ok", `Added "${feed.name}". Its jobs are being collected now.`);
+      await load();
+      filterOptions($("a-filter"));
+      setTimeout(load, 5000);
+    } catch (e) { note($("a-msg"), "err", e.message); }
+  });
+
+  // ---------- list ----------
+
+  function feedRow(f) {
+    const row = el("div", "feed");
+    const info = el("div", "info");
+    const name = el("div", "name", f.name);
+    if (!f.enabled) name.append(el("span", "badge", "paused"));
+    const meta = el("div", "meta", `Vollna filter #${f.filter_id}${filterName(f.filter_id) && filterName(f.filter_id) !== f.name ? ` (${filterName(f.filter_id)})` : ""} · ${f.jobs} job(s) collected · every ${f.interval_sec}s · last checked ${ago(f.last_checked_at)}`);
+    if (f.last_error) meta.append(el("span", "err-text", ` · error: ${f.last_error}`));
+    info.append(name, meta);
+
+    const btns = el("div", "btns");
+    const view = el("a", "btn sm", "View jobs");
+    view.href = `/?feed=${f.id}`;
+
+    const edit = el("button", "btn sm", "Edit");
+    edit.onclick = () => { editing = f.id; render(lastFeeds); };
+
+    const pause = el("button", "btn sm", f.enabled ? "Pause" : "Resume");
+    pause.onclick = () => busy(pause, "…", async () => {
+      try { await api(`/api/feeds/${f.id}`, "PATCH", { enabled: !f.enabled }); } catch (e) { alert(e.message); }
+      load();
+    });
+
+    const remove = el("button", "btn sm danger", "Remove");
+    remove.onclick = async () => {
+      if (!confirm(`Remove feed "${f.name}"? Jobs it already collected stay.`)) return;
+      try { await api(`/api/feeds/${f.id}`, "DELETE"); } catch (e) { alert(e.message); }
+      await load();
+      filterOptions($("a-filter"));
+    };
+
+    btns.append(view, edit, pause, remove);
+    row.append(info, btns);
+    return row;
+  }
+
+  function editRow(f) {
+    const row = el("div", "feed editing");
+    const grid = el("div", "grid");
+    grid.style.marginTop = "0";
+    const field = (label, input) => { const d = el("div"); d.append(el("label", "f", label), input); return d; };
+    const filter = el("select");
+    filterOptions(filter, f.filter_id);
+    if (!filters.some((x) => x.id === f.filter_id)) filter.append(Object.assign(el("option", null, `#${f.filter_id} (not found in Vollna)`), { value: f.filter_id, selected: true }));
+    const name = el("input"); name.value = f.name;
+    const interval = el("input"); interval.type = "number"; interval.min = 60; interval.max = 3600; interval.value = f.interval_sec;
+    grid.append(field("Vollna filter", filter), field("Name", name), field("Check every (s)", interval));
+
+    const msg = el("div");
+    const actions = el("div", "actions");
+    const save = el("button", "btn primary sm", "Save");
+    const cancel = el("button", "btn sm", "Cancel");
+    save.onclick = () => busy(save, "Saving…", async () => {
+      try {
+        await api(`/api/feeds/${f.id}`, "PATCH", { name: name.value, filterId: Number(filter.value), intervalSec: Number(interval.value) });
+        editing = null;
+        await load();
+        filterOptions($("a-filter"));
+      } catch (e) { note(msg, "err", e.message); }
+    });
+    cancel.onclick = () => { editing = null; render(lastFeeds); };
+    actions.append(save, cancel);
+
+    row.append(grid, actions, msg);
+    setTimeout(() => name.focus());
+    return row;
+  }
+
+  function render(feeds) {
+    lastFeeds = feeds;
+    const box = $("feeds");
+    box.replaceChildren();
+    if (!feeds.length) { box.append(el("div", "empty", "No feeds yet. Add your first Vollna filter above.")); return; }
+    for (const f of feeds) box.append(f.id === editing ? editRow(f) : feedRow(f));
+  }
+
+  async function load() {
+    try {
+      const d = await api("/api/feeds");
+      $("no-token").hidden = d.hasToken;
+      $("add-card").hidden = !d.hasToken;
+      $("credits").textContent = d.credits
+        ? `${d.credits.remaining < 0 ? "Unlimited" : d.credits.remaining.toLocaleString()} API credits left${d.credits.reset_date ? ` · resets ${new Date(d.credits.reset_date).toLocaleDateString()}` : ""}`
+        : "";
+      if (editing !== null && !d.feeds.some((f) => f.id === editing)) editing = null;
+      if (editing === null) render(d.feeds);
+      else lastFeeds = d.feeds;
+      return d;
+    } catch {
+      $("feeds").replaceChildren(el("div", "empty", "Can't reach the app. Is npm start running?"));
+    }
+  }
+
+  load().then((d) => { if (d?.hasToken) loadFilters(); });
+  setInterval(load, 15_000);
+</script>
+</body>
+</html>

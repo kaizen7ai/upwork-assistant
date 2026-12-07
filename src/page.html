@@ -1,0 +1,2696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upwork Jobs</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/ui.js" defer></script>
+<style>
+  main, .top-in { max-width: 1500px; }
+  .head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .filter { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
+  .filter[hidden] { display: none; }
+  .scroll { overflow-x: auto; }
+  table.jobs { width: 100%; min-width: 1000px; border-collapse: collapse; }
+  .jobs > thead th { text-align: left; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 8px; white-space: nowrap;
+    position: sticky; top: calc(var(--top-h, 49px) + var(--stick-h, 100px)); z-index: 2; background: var(--panel); box-shadow: inset 0 -1px var(--line); }
+  /* Header row stays pinned under the top bar while the page scrolls. A scrolling wrapper would trap it, so on screens
+     wide enough for the whole table the wrapper only clips (rounded corners) instead of scrolling. */
+  @media (min-width: 1040px) { .card.flush.scroll { overflow: clip; } }
+  /* Narrower than the table: the wrapper scrolls sideways, so the header can't pin to the page. */
+  @media (max-width: 1039px) { .jobs > thead th { position: static; } }
+  .jobs > tbody > tr > td { padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+  .jobs > thead th:first-child, .jobs > tbody > tr > td:first-child { padding-left: 16px; }
+  .jobs > thead th:last-child, .jobs > tbody > tr > td:last-child { padding-right: 16px; }
+  .r { text-align: right !important; }
+  .c { text-align: center !important; }
+  img.flag { width: 22px; height: 16.5px; border-radius: 2px; vertical-align: middle; box-shadow: 0 0 0 1px var(--line); display: inline-block; }
+  tr.job { cursor: pointer; }
+  tr.job:hover, tr.job.open { background: var(--panel-2); }
+  td.title { max-width: 0; width: 46%; }
+  .muted-cell { color: var(--muted); }
+  .dash { color: var(--muted); opacity: .8; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 500; border-radius: 999px; padding: 0 7px; margin-right: 6px; vertical-align: 1px; }
+  .tag.feat { background: var(--amber-soft); color: var(--amber); }
+  .tag.files { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+  .good { color: var(--accent); font-weight: 600; }
+  .bad { color: var(--danger); }
+  .star { color: #c48a00; }
+  .ok { color: var(--accent); margin-left: 2px; }
+
+  /* ---------- details panel ---------- */
+  :root { --amber: #92400e; --amber-soft: #fef3c7; }
+  @media (prefers-color-scheme: dark) { :root { --amber: #f0b356; --amber-soft: #3a2a10; } }
+  .jobs > tbody > tr.details > td { white-space: normal; background: var(--panel-2); padding: 14px 16px 18px; cursor: default; }
+  .dp { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  h4 { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sec + .sec { margin-top: 16px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; border-radius: 999px; padding: 2px 10px; background: var(--panel-2); border: 1px solid var(--line); }
+  .pill b { font-weight: 600; }
+  .pill.green { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .pill.amber { background: var(--amber-soft); border-color: transparent; color: var(--amber); }
+  .pill.red { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+  .topline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .open-link { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 500; text-decoration: none; }
+  .open-link .ic { width: 13px; height: 13px; }
+  .open-link:hover { text-decoration: underline; }
+  .desc { white-space: pre-wrap; line-height: 1.55; }
+  .desc.clamp { max-height: 13.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .linkbtn { background: none; border: 0; padding: 0; margin-top: 4px; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); cursor: pointer; }
+  ol.qs { margin: 0; padding-left: 20px; }
+  ol.qs li + li { margin-top: 4px; }
+
+  .client-loc { font-weight: 600; font-size: 15px; }
+  .client-sub { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .stat { background: var(--panel); padding: 8px 10px; }
+  .stat .v { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 12px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+
+  .history { margin-top: 16px; }
+  .history .summary { margin-bottom: 10px; }
+  .hist-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .hist-tab { font: inherit; font-size: 13px; font-weight: 500; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 0 8px; color: var(--muted); cursor: pointer; }
+  .hist-tab:hover { color: var(--text); }
+  .hist-tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  .hist-empty { padding: 12px 8px; }
+  .hist-tabs .hist-sort { margin-left: auto; align-self: center; font-size: 12px; }
+  .hist-tabs .hist-sort select { font-size: 12px; padding: 3px 6px; }
+  .hist th.sorted { color: var(--text); }
+  table.hist { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .hist th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .hist td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .hist tr:last-child td { border-bottom: 0; }
+  .hist .jt { font-weight: 500; min-width: 180px; }
+  /* Clickable job titles: green, underlined, with an arrow. Plain text means Upwork gave no link. */
+  .hist .jt a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 3px; }
+  .hist .jt a::after { content: " ↗"; font-size: 11px; }
+  .hist .jt a:hover { text-decoration-color: var(--accent); }
+  .hist .jt .nolink { color: var(--text); }
+  .hist .nowrap { white-space: nowrap; }
+  .hist .fb { min-width: 260px; max-width: 460px; }
+  .comment { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .comment.full { display: block; }
+  .tiny { font-size: 11px; color: var(--muted); }
+  .status-active { color: var(--accent); font-weight: 600; font-size: 11px; }
+  @media (max-width: 900px) { .dp { grid-template-columns: 1fr; } }
+
+  /* ---------- profile match ---------- */
+  :root { --best: #2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --best: #60a5fa; } }
+  .avs { display: flex; gap: 8px; align-items: flex-start; }
+  .pm { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .av { flex: none; display: grid; place-items: center; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 600; user-select: none; background: var(--muted); }
+  .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pm.best .av { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--best); }
+  .pm.miss .av { filter: brightness(.68) saturate(.55); }
+  .dots { font-size: 9px; letter-spacing: 1px; line-height: 1; color: var(--text); }
+  .dots.none { color: var(--muted); opacity: .75; }
+  .pm.best .dots { color: var(--best); }
+
+  .scoring { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+
+  .matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .mcard { display: flex; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .mcard.best { border-color: var(--best); box-shadow: inset 0 0 0 1px var(--best); }
+  .mcard .mn { font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mcard .mbody { min-width: 0; flex: 1; }
+  .mcard ul { margin: 4px 0 0; padding-left: 16px; font-size: 12px; }
+  .mcard li.miss { color: var(--danger); }
+  .mcard li.unk { color: var(--amber); }
+  .mcard .ok-line { font-size: 12px; color: var(--accent); margin-top: 2px; }
+  .tag.best { background: color-mix(in srgb, var(--best) 15%, transparent); color: var(--best); margin: 0; }
+  .mcard { cursor: pointer; text-align: left; font: inherit; color: inherit; transition: box-shadow .1s; }
+  .mcard:hover { border-color: var(--accent); }
+  .mcard.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+  .mcard .pick { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--accent); }
+
+  /* ---------- proposal ---------- */
+  .prop { margin-bottom: 16px; }
+  .prop .ph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .prop .ph .who { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .prop .ph .grow { flex: 1; }
+  .prop select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 260px; }
+  .prop textarea { font: inherit; font-size: 13.5px; line-height: 1.6; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; min-height: 160px; resize: vertical; }
+  .prop textarea:focus { outline: none; border-color: var(--accent); }
+  .prop .pf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .prop .pf .grow { flex: 1; }
+  .prop .dirty { color: var(--amber); }
+  .prop .writing { padding: 26px; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 8px; }
+  .prop .hintbox { padding: 16px; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 8px; font-size: 13px; }
+  .prop .hintbox a { color: var(--accent); }
+
+  /* ---------- tabs ---------- */
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; font-weight: 600; }
+  .tabs a:hover { color: var(--text); }
+  .tabs a.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tabs .n { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 0 7px; background: var(--panel-2); color: var(--muted); }
+  .tabs a.active .n { background: var(--accent-soft); color: var(--accent); }
+  .tabs .n:empty { display: none; }
+  .t1 .tag.best { margin-right: 6px; }
+  .tab-actions { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding-bottom: 4px; }
+  .tab-actions .sel-n { color: var(--text); font-weight: 600; font-size: 13px; }
+
+  /* Title, scoring switch and tabs stay pinned under the top bar; the table header pins right below them. */
+  .stick { position: sticky; top: var(--top-h, 49px); z-index: 4; background: var(--bg); margin: -20px -16px 0; padding: 20px 16px 0; }
+  .stick .tabs { margin-bottom: 0; }
+  .toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 0; }
+  .search { position: relative; flex: 0 1 340px; min-width: 200px; }
+  .search .ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input { padding-left: 32px; background: var(--panel); }
+  .sort { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .sort select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  #table-card, #inbox { margin-top: 14px; }
+
+  /* Row selection */
+  th.sel, td.sel { width: 34px; padding-right: 0 !important; }
+  td.sel { cursor: default; }
+  .sel input { width: 15px; height: 15px; margin: 0; vertical-align: middle; accent-color: var(--accent); cursor: pointer; }
+  td.copy-cell { white-space: nowrap; cursor: default; }
+  /* Rescore button next to the profile scores */
+  td.prof-cell { white-space: nowrap; }
+  td.prof-cell .avs { display: inline-flex; vertical-align: middle; }
+  td.prof-cell .ibtn { margin-left: 4px; vertical-align: middle; }
+  .ibtn.err { color: var(--danger); }
+  .ibtn.sm { width: 22px; height: 22px; border-radius: 6px; }
+  .ibtn.sm .ic { width: 13px; height: 13px; }
+  .spin .ic, .ic.spinning { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* Budget cell: rate big, fixed/timeline/hours small; estimate icon on the right */
+  .bc { display: flex; align-items: center; gap: 6px; }
+  .bc .b1 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .bc .b2 { margin-top: 2px; font-size: 12px; color: var(--muted); }
+  .ibtn.est.v-ok { color: var(--accent); }
+  .ibtn.est.v-tight { color: var(--amber); }
+  .ibtn.est.v-low { color: var(--danger); }
+  .ibtn.est.v-na { color: var(--muted); }
+  /* Two-line cells: Job (title / when) and Client (where · spent · rating / hire · avg · since) */
+  td.title .t1, td.title .t2 { overflow: hidden; text-overflow: ellipsis; }
+  td.title .t1 { font-size: 14px; font-weight: 500; }
+  td.title .t2, .client-cell .c2 { margin-top: 2px; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .sep { margin: 0 6px; color: var(--muted); opacity: .6; }
+  .client-cell { font-size: 13px; }
+  .client-cell .c1 b { font-weight: 500; }
+  .client-cell img.flag { margin-right: 4px; vertical-align: -2px; }
+
+  /* Save star */
+  th.star, td.star { width: 30px; padding-left: 0 !important; padding-right: 0 !important; text-align: center; cursor: default; }
+  .star-btn { opacity: .6; }
+  .star-btn:hover:not(:disabled) { opacity: 1; color: #d39b00; background: transparent; }
+  .star-btn.on { opacity: 1; color: #e0a100; }
+  .star-btn.on .ic { fill: currentColor; }
+
+  /* Row buttons stay quiet until you hover the row (or it's open) */
+  .hov { opacity: .5; transition: opacity .12s; }
+  .hide-idle { opacity: 0; transition: opacity .12s; }
+  tr.job:hover .hov, tr.job:hover .hide-idle, tr.job.open .hov, tr.job.open .hide-idle, .hov:focus-within, .hide-idle:focus { opacity: 1; }
+  @media (hover: none) { .hov, .hide-idle { opacity: 1; } }
+
+  /* Actions: submit + three copy icons */
+  .acts { display: inline-flex; align-items: center; gap: 2px; }
+  .acts-div { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+  .ibtn.send.done { color: var(--accent); }
+
+  .ibtn.ask.done { color: var(--blue); }
+
+  /* ---------- Ask Claude drawer ---------- */
+  .ask { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(460px, 100vw); display: flex; flex-direction: column;
+    background: var(--panel); border-left: 1px solid var(--line); box-shadow: -16px 0 40px rgba(0, 0, 0, .14); }
+  .ask-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+  .ask-t { flex: 1; min-width: 0; }
+  .ask-h { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15px; }
+  .ask-h .ic { color: var(--blue); }
+  .ask-job { margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ask-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  .ask-bar .grow { flex: 1; }
+  .ask-bar select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; }
+  .ask-bar .linkbtn { margin: 0; }
+  .ask-bar .linkbtn:disabled { color: var(--muted); opacity: .5; cursor: default; }
+  .ask-log { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .ask-empty p { margin: 4px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .ask-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .ask-chip { font: inherit; font-size: 13px; text-align: left; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  .ask-chip:hover { border-color: var(--blue); color: var(--blue); }
+  .ask-msg { display: flex; align-items: flex-start; gap: 4px; max-width: 92%; }
+  .ask-msg.user { align-self: flex-end; }
+  .ask-msg .ask-text { white-space: pre-wrap; line-height: 1.5; font-size: 13.5px; padding: 9px 12px; border-radius: 12px; }
+  .ask-msg.user .ask-text { background: var(--blue-soft); color: var(--text); border-bottom-right-radius: 4px; }
+  .ask-msg.assistant .ask-text { background: var(--panel-2); border-bottom-left-radius: 4px; }
+  .ask-msg.typing .ask-text { color: var(--muted); font-style: italic; }
+  .ask-msg .ibtn { opacity: 0; }
+  .ask-msg:hover .ibtn { opacity: 1; }
+  .ask-compose { display: flex; align-items: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .ask-compose textarea { flex: 1; font: inherit; font-size: 13.5px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; resize: none; max-height: 200px; line-height: 1.45; }
+  .ask-compose textarea:focus { outline: none; border-color: var(--blue); }
+  .ask-compose .btn { height: 36px; }
+
+  /* ---------- submit proposal pop-up ---------- */
+  .modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(10, 13, 18, .45); display: grid; place-items: start center; overflow-y: auto; padding: 32px 16px; }
+  .modal { width: min(820px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .25); }
+  .m-head { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--line); position: sticky; top: -32px; background: var(--panel); border-radius: 14px 14px 0 0; z-index: 1; }
+  .m-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .m-body { padding: 4px 20px; }
+  .m-head .grow, .m-lbl .grow, .m-foot .grow { flex: 1; }
+  .m-sec { padding: 18px 0; }
+  .m-sec + .m-sec { border-top: 1px solid var(--line); }
+  .m-sec h3 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+  .m-row { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 0; }
+  .m-row.top { align-items: start; }
+  .m-row > :nth-child(2) { justify-self: start; }
+  .m-row > label { font-weight: 500; }
+  .m-row > label small, .radio small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .m-row select, .m-lbl select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; max-width: 320px; }
+  .m-sec .w-sm { width: 110px; }
+  .m-sec .w-xs { width: 80px; }
+  .money { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .money input { width: 140px; text-align: right; color: var(--text); }
+  .fee { display: flex; align-items: center; gap: 14px; }
+  .m-amt { font-size: 15px; }
+  .m-fixed { font-weight: 500; padding: 6px 0; }
+  .div-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .div-row .grow { flex: 1; }
+  .est-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel); }
+  .est-line .grow { flex: 1; }
+  .m-row > .div-box { justify-self: stretch; display: grid; gap: 8px; }
+  .m-sec textarea.ms-guide { font-size: 13px; padding: 7px 10px; }
+  .m-sec textarea.p-guide { margin-bottom: 8px; }
+  .m-hint { margin: -2px 0 6px; padding: 7px 10px; border-radius: 8px; background: var(--panel-2); font-size: 12.5px; color: var(--muted); }
+  .m-job { font-size: 15px; margin-bottom: 2px; }
+  .m-desc { white-space: pre-wrap; color: var(--muted); font-size: 13px; line-height: 1.5; margin: 8px 0 2px; }
+  .m-desc + .linkbtn { margin-top: 0; }
+  .m-link { margin-top: 10px; }
+  .seg2 { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg2 button { font: inherit; font-size: 13px; border: 0; background: var(--panel); color: var(--muted); padding: 6px 14px; cursor: pointer; }
+  .seg2 button + button { border-left: 1px solid var(--line); }
+  .seg2 button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .radios { display: grid; gap: 8px; }
+  .radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .radio.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+  .radio input { width: auto; flex: none; margin-top: 3px; accent-color: var(--accent); }
+  .m-row > .radios { justify-self: stretch; grid-template-columns: 1fr 1fr; }
+  .ms { display: grid; gap: 8px; margin: 6px 0 4px; }
+  .ms-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 150px auto 28px; gap: 8px; align-items: center; }
+  .ms-row .money input { width: 110px; }
+  .ms-n { color: var(--muted); font-size: 12px; text-align: center; }
+  .m-lbl { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+  .m-lbl:first-of-type { margin-top: 0; }
+  .m-lbl > label { font-weight: 500; }
+  .m-sec textarea { width: 100%; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; resize: vertical; line-height: 1.5; }
+  .m-sec textarea:focus { outline: none; border-color: var(--accent); }
+  .m-foot { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); position: sticky; bottom: -32px; background: var(--panel); border-radius: 0 0 14px 14px; }
+  .m-foot .note { margin: 0; }
+  @media (max-width: 700px) { .m-row { grid-template-columns: 1fr; gap: 4px; } .ms-row { grid-template-columns: 22px 1fr; } }
+  .ibtn-wrap { display: inline-flex; }
+  tr.job.picked { background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+
+  /* ---------- job stage labels ---------- */
+  :root { --blue: #1d4ed8; --blue-soft: #dbe6fd; }
+  @media (prefers-color-scheme: dark) { :root { --blue: #7aa7ff; --blue-soft: #18264a; } }
+  tr.job.unseen td.title .t1 { font-weight: 600; }
+  .udot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); margin-right: 7px; vertical-align: 1px; }
+  tr.job:not(.unseen) td.title { color: color-mix(in srgb, var(--text) 82%, var(--muted)); }
+  .tag.applied { background: var(--blue-soft); color: var(--blue); }
+  .tag.viewed { background: var(--amber-soft); color: var(--amber); }
+  .tag.interview { background: var(--accent); color: var(--accent-ink); }
+  .tag.declined { background: var(--danger-soft); color: var(--danger); }
+  .tag.active { background: var(--accent-soft); color: var(--accent); margin: 0; }
+  .tag.archived { background: var(--panel-2); color: var(--muted); margin: 0; }
+  .arch { display: flex; align-items: center; gap: 6px; margin-top: 5px; min-width: 0; }
+  .arch .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+  .btn.declined-on { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  .btn.ask-on { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+  .reason-menu { position: fixed; z-index: 900; width: 260px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .18); padding: 6px; display: flex; flex-direction: column; }
+  .rm-title { font-size: 12px; color: var(--muted); padding: 4px 8px 6px; }
+  .rm-item { font: inherit; font-size: 13px; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; color: var(--text); cursor: pointer; }
+  .rm-item:hover { background: var(--panel-2); }
+  .rm-other { display: flex; gap: 6px; padding: 6px 4px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+  .rm-other input { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+
+  /* Applied tab: Sent → Viewed → Interview */
+  .steps { display: inline-flex; align-items: center; gap: 0; }
+  .step { font: inherit; font-size: 11px; font-weight: 500; padding: 2px 9px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .step:first-child { border-radius: 999px 0 0 999px; }
+  .step:last-child { border-radius: 0 999px 999px 0; }
+  .step + .step { border-left: 0; }
+  .step:hover { color: var(--text); }
+  .step.done { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+  .step.done.int { background: var(--accent); color: var(--accent-ink); }
+  .step.done.dec { background: var(--danger-soft); color: var(--danger); }
+  .step:disabled { cursor: default; }
+  .who-cell { display: inline-flex; align-items: center; gap: 7px; }
+
+  /* Details panel: stage bar */
+  .stage { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
+  .stage.on { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+  .stage .grow { flex: 1; }
+  .stage select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .chk input { width: auto; accent-color: var(--blue); }
+
+  /* ---------- interviews: inbox + chat ---------- */
+  .inbox { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: calc(100vh - var(--top-h, 49px) - 150px); }
+  .threads { border-right: 1px solid var(--line); overflow-y: auto; max-height: calc(100vh - var(--top-h, 49px) - 150px); }
+  .thread { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .thread:hover { background: var(--panel-2); }
+  .thread.sel { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); }
+  .thread .tb { min-width: 0; flex: 1; }
+  .thread .tt { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thread .tl { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .thread .tm { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .thread .need { color: var(--accent); font-weight: 600; }
+  .thread .tt .tag { margin-right: 6px; }
+  .thread.declined .tt, .thread.declined .tl { opacity: .7; }
+  .threads-sum { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .threads-sum .dec-n { color: var(--danger); font-weight: 600; }
+  .chat { display: flex; flex-direction: column; min-width: 0; }
+  .chat-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .chat-head .ct { font-weight: 600; font-size: 15px; min-width: 0; flex: 1; }
+  .chat-docs { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  .chat-docs .grow { flex: 1; }
+  .chat-docs .docs-lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 2px; }
+  .chat-docs .docs-err { flex-basis: 100%; }
+  .chat-docs .seg { margin-left: 0; }
+  .seg.sm button { font-size: 10.5px; padding: 2px 8px; }
+  .job-docs-n { color: var(--blue); cursor: help; }
+  .drop-on { outline: 2px dashed var(--blue); outline-offset: -2px; background-color: var(--blue-soft) !important; }
+  .out-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; white-space: normal; }
+  .out-file { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); text-decoration: none; max-width: 300px; }
+  .out-file:hover { border-color: var(--blue); color: var(--blue); }
+  .out-file .ic { width: 14px; height: 14px; flex: none; }
+  .out-file .muted { font-size: 11px; white-space: nowrap; }
+  .m-sec .chat-docs, .compose .chat-docs, .div-box .chat-docs, tr.details .chat-docs { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .compose .chat-docs { grid-column: 1 / -1; margin-top: 0; }
+  .div-box .chat-docs { margin: 0; }
+  .doc-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 280px; font-size: 12.5px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+  .doc-chip.busy { padding-right: 10px; color: var(--muted); font-style: italic; }
+  .doc-chip .doc-name { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-chip .doc-name:hover { color: var(--blue); text-decoration: underline; }
+  .doc-chip .muted { font-size: 11px; white-space: nowrap; }
+  .doc-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 5px; border-radius: 999px; }
+  .doc-x:hover { color: var(--danger); background: var(--danger-soft); }
+  .chat-job { padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel-2); max-height: 45vh; overflow-y: auto; }
+  .msgs { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: 60vh; background: var(--bg); }
+  .msg { max-width: 78%; padding: 9px 12px; border-radius: 12px; white-space: pre-wrap; line-height: 1.5; position: relative; }
+  .msg.client { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.me { align-self: flex-end; background: var(--blue-soft); border-bottom-right-radius: 4px; }
+  .msg .meta { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 4px; white-space: normal; }
+  .msg .meta button { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); cursor: pointer; visibility: hidden; }
+  .msg:hover .meta button { visibility: visible; }
+  .msg.editing { width: 78%; display: flex; flex-direction: column; gap: 6px; }
+  .msg-edit { font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--blue); border-radius: 8px; padding: 7px 9px; resize: none; line-height: 1.5; min-height: 60px; }
+  .msg-edit:focus { outline: none; }
+  .msg .edit-foot { display: flex; align-items: center; gap: 6px; white-space: normal; }
+  .msg .edit-foot .grow { flex: 1; }
+  .msg .meta button:hover { color: var(--text); }
+  .draft { margin: 0 16px; margin-top: 14px; border: 1.5px solid var(--accent); border-radius: 10px; padding: 10px 12px; background: var(--panel); }
+  .draft h4 { color: var(--accent); }
+  .draft .pf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .draft .pf .grow { flex: 1; }
+  .compose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px 16px; }
+  .compose label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 5px; }
+  .chat textarea { font: inherit; font-size: 13.5px; line-height: 1.55; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; width: 100%; min-height: 110px; resize: vertical; }
+  .chat textarea:focus { outline: none; border-color: var(--accent); }
+  .chat select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+  .compose-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  /* label.web-toggle: wins over box styles like ".compose label" and ".m-row label" */
+  label.web-toggle { white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 400; text-transform: none; letter-spacing: normal; margin: 0; color: var(--muted); cursor: pointer; user-select: none; padding: 3px 9px 3px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+  label.web-toggle input { margin: 0; width: auto; height: auto; padding: 0; accent-color: var(--blue); }
+  .web-toggle .ic { width: 14px; height: 14px; }
+  label.web-toggle.on { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
+  .compose-foot .grow { flex: 1; }
+  .lblrow { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .lblrow label { margin: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-left: auto; }
+  .seg button { font: inherit; font-size: 11px; font-weight: 600; border: 0; background: var(--panel); color: var(--muted); padding: 2px 9px; cursor: pointer; }
+  .seg button.on { background: var(--text); color: var(--panel); }
+  @media (max-width: 900px) { .inbox { grid-template-columns: 1fr; } .threads { max-height: 240px; border-right: 0; border-bottom: 1px solid var(--line); } .compose { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="/"><span class="logo">U</span>Upwork Jobs</a>
+  <nav><a href="/" class="active">Jobs</a><a href="/feeds">Feeds</a><a href="/profiles">Profiles</a><a href="/stats">Stats</a><a href="/integrations">Integrations</a></nav>
+</div></header>
+<main>
+  <div class="stick" id="stick">
+  <div class="head">
+    <h1>Jobs</h1>
+    <span class="muted small" id="status">Loading…</span>
+    <div class="scoring">
+      <span class="muted small" id="score-status"></span>
+      <label class="switch" id="score-switch" title="Score every job against your profiles with Claude">
+        <input type="checkbox" id="score-on"><span class="knob"></span><span>AI match scoring</span>
+      </label>
+    </div>
+  </div>
+  <div class="filter" id="filter" hidden>
+    <span class="badge ok" id="filter-name"></span>
+    <a class="btn sm" href="/">Show all feeds</a>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="?tab=all" data-tab="all">All jobs <span class="n" id="n-all"></span></a>
+    <a href="?tab=best" data-tab="best">Best matched <span class="n" id="n-best"></span></a>
+    <a href="?tab=saved" data-tab="saved">Saved <span class="n" id="n-saved"></span></a>
+    <a href="?tab=applied" data-tab="applied">Applied <span class="n" id="n-applied"></span></a>
+    <a href="?tab=interviews" data-tab="interviews">Interviews <span class="n" id="n-interviews"></span></a>
+    <span class="tab-actions" id="tab-actions"></span>
+  </nav>
+  <div class="toolbar" id="toolbar">
+    <label class="search" id="search-box"><input id="search" type="search" placeholder="Filter by title, description, skill, country…" autocomplete="off"></label>
+    <label class="sort">Sort
+      <select id="sort">
+        <option value="">Newest</option>
+        <option value="earliest">Earliest</option>
+        <option value="rate">Hourly rate (highest)</option>
+        <option value="budget">Fixed budget (highest)</option>
+      </select>
+    </label>
+    <label class="sort" id="archived-box" title="Active: not declined yet. Archived: declined (the job closed, the client hired someone else…).&#10;Viewed: the client opened your proposal (includes interviews). Interviews: the client messaged you.">Show
+      <select id="archived">
+        <option value="">All applications</option>
+        <option value="active">Only active</option>
+        <option value="archived">Only archived</option>
+        <option value="viewed">Only viewed</option>
+        <option value="interview">Only interviews</option>
+      </select>
+    </label>
+    <label class="switch" id="unseen-switch" title="Show only jobs you haven't opened yet. A job you open stays until you close it.">
+      <input type="checkbox" id="unseen-on"><span class="knob"></span><span>Only unopened</span>
+    </label>
+    <span class="muted small" id="shown"></span>
+  </div>
+  </div>
+  <div class="card flush scroll" id="table-card">
+    <table class="jobs">
+      <thead id="thead"></thead>
+      <tbody id="rows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="card flush inbox" id="inbox" hidden>
+    <div class="threads" id="threads"></div>
+    <div class="chat" id="chat"></div>
+  </div>
+</main>
+<script>
+  // Pinned table header sits right below the top bar; keep its offset equal to the bar's real height.
+  // The pinned title/tabs block sits under the top bar, and the table header under that block.
+  const setTopH = () => {
+    const s = document.documentElement.style;
+    s.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px");
+    s.setProperty("--stick-h", document.getElementById("stick").offsetHeight + "px");
+  };
+  setTopH(); addEventListener("resize", setTopH);
+  new ResizeObserver(setTopH).observe(document.getElementById("stick"));
+  const rows = document.getElementById("rows");
+  const status = document.getElementById("status");
+  const params = new URLSearchParams(location.search);
+  const feedId = params.get("feed");
+  let tab = ["all", "best", "saved", "applied", "interviews"].includes(params.get("tab")) ? params.get("tab") : "all";
+  let chatJob = Number(params.get("job")) || null; // selected conversation on the Interviews tab
+  const open = new Set();
+  const details = new Map(); // job id -> full Vollna project (loaded on first open)
+  let COLS = 10;
+  let currentJobs = [];
+  let profiles = [];  // [{id, name, avatar, scorable, has_portfolio}]
+  let scoring = null; // scoring status from the server
+
+  // ---------- helpers ----------
+
+  const toDate = (iso) => new Date(/T|Z$/.test(iso) ? iso : iso.replace(" ", "T") + "Z");
+
+  function ago(iso) {
+    if (!iso) return "";
+    const s = Math.max(0, Math.round((Date.now() - toDate(iso)) / 1000));
+    if (s < 60) return s + "s ago";
+    if (s < 3600) return Math.round(s / 60) + "m ago";
+    if (s < 86400) return Math.round(s / 3600) + "h ago";
+    return Math.round(s / 86400) + "d ago";
+  }
+
+  const money = (n) => "$" + (n >= 10000 ? (Math.round(n / 100) / 10) + "k" : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }));
+  const monthYear = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const shortDate = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const avg = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+
+  function span(days) {
+    if (days < 1) return "< 1 day";
+    if (days < 14) return `${Math.round(days)} days`;
+    if (days < 60) return `${Math.round(days / 7)} weeks`;
+    if (days < 365) return `${Math.round(days / 30)} months`;
+    return `${(days / 365).toFixed(1)} years`;
+  }
+
+  function rate(j) {
+    if (j.budget_type === "hourly") {
+      const lo = j.hourly_min, hi = j.hourly_max;
+      if (lo == null && hi == null) return null;
+      return (lo != null && hi != null && lo !== hi ? `${money(lo)}-${money(hi)}` : money(lo ?? hi)) + "/hr";
+    }
+    if (j.budget_type === "fixed" && j.fixed_amount != null) return money(j.fixed_amount);
+    return null;
+  }
+
+  function el(tag, cls, ...children) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    for (const c of children) if (c != null && c !== false) e.append(c);
+    return e;
+  }
+
+  // Line icons (24x24 strokes), e.g. icon("copy").
+  const ICONS = {
+    job: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
+    proposal: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.8a.5.5 0 0 1-.6-.6l.8-2.9a2 2 0 0 1 .5-.9z"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.7-2.7L3 16"/><path d="M8 16H3v5"/>',
+    star: '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    calc: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/>',
+    external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    send: '<path d="M14.5 21.7a.5.5 0 0 0 .9 0L22 3.5a.5.5 0 0 0-.6-.6L3.3 9.5a.5.5 0 0 0 0 .9l7.6 3z"/><path d="m21.9 2.1-11 10.8"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    clip: '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    ask: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  };
+  function icon(name, cls = "") {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("class", "ic " + cls);
+    s.setAttribute("aria-hidden", "true");
+    s.innerHTML = ICONS[name];
+    return s;
+  }
+
+  function cell(content, cls = "") {
+    return el("td", cls, content == null || content === "" ? el("span", "dash", "–") : content);
+  }
+
+  function frag(...parts) {
+    const f = document.createDocumentFragment();
+    for (const p of parts) if (p != null && p !== false) f.append(p);
+    return f;
+  }
+
+  const stars = (score) => frag(el("span", "star", "★"), " " + Number(score).toFixed(1));
+  const pill = (text, cls = "", title) => { const p = el("span", "pill " + cls, text); if (title) p.title = title; return p; };
+  const link = (href, text, cls) => { const a = el("a", cls, text); a.href = href; a.target = "_blank"; a.rel = "noreferrer"; return a; };
+
+  // ---------- profile match ----------
+
+  const initials = (name) => (name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") || "?").toUpperCase();
+  function avatar(p, size) {
+    const a = el("div", "av");
+    a.style.width = a.style.height = size + "px";
+    a.style.fontSize = Math.round(size * 0.38) + "px";
+    if (p.avatar) { const img = el("img"); img.src = p.avatar; img.alt = ""; a.append(img); }
+    else { a.textContent = initials(p.name); a.style.background = `hsl(${(p.id * 67) % 360} 45% 45%)`; }
+    return a;
+  }
+  const dotStr = (score) => "●".repeat(score) + "○".repeat(5 - score);
+
+  // Why a profile has (or lacks) a score, in words.
+  function scoreNote(j, m, p) {
+    if (m.score != null) return `${dotStr(m.score)} ${m.score}/5` + (m.reason ? ` · ${m.reason}` : "");
+    if (!p.scorable) return "Not scored: add an overview or resume to this profile.";
+    if (j.score_error) return `Not scored: ${j.score_error}`;
+    if (j.scored) return "Not scored: this profile was added after the job was scored.";
+    return scoring?.enabled ? "Waiting to be scored…" : "Not scored: AI match scoring is off.";
+  }
+
+  function matchTooltip(j, m, p) {
+    const lines = [p.name + (m.best ? " · Best match" : ""), scoreNote(j, m, p)];
+    if (j.calls != null) lines.push(`Expected calls: ~${j.calls}/week` + (j.calls > 5 ? " (−1 to the score)" : ""));
+    if (m.misses.length) lines.push("", "Misses client preferences:", ...m.misses.map((x) => "✗ " + x));
+    if (m.unknown.length) lines.push("", "Can't check:", ...m.unknown.map((x) => "? " + x));
+    if (!m.misses.length && !m.unknown.length) lines.push("✓ Meets all client preferences");
+    if (m.tz) lines.push("🕒 " + m.tz);
+    return lines.join("\n");
+  }
+
+  function profilesCell(j, withRescore) {
+    const td = el("td");
+    if (!profiles.length) return cell(null);
+    const wrap = el("div", "avs");
+    if (withRescore) td.classList.add("prof-cell");
+    for (const m of j.matches) {
+      const p = profiles.find((x) => x.id === m.id);
+      if (!p) continue;
+      const pm = el("div", "pm" + (m.best ? " best" : "") + (m.misses.length ? " miss" : ""));
+      pm.append(avatar(p, 26), el("div", "dots" + (m.score == null ? " none" : ""), m.score == null ? "○○○○○" : dotStr(m.score)));
+      pm.title = matchTooltip(j, m, p);
+      wrap.append(pm);
+    }
+    td.append(wrap);
+    if (withRescore) td.append(rescoreBtn(j));
+    return td;
+  }
+
+  // Details panel: each profile's score and which client preferences it meets.
+  // Click a profile to write a proposal with it (any profile, not only the best match).
+  const picked = new Map(); // job id -> selected profile id
+  function matchSection(j) {
+    if (!profiles.length) return null;
+    const box = el("div", "matches");
+    const order = [...j.matches].sort((a, b) => (b.best - a.best) || ((b.score ?? 0) - (a.score ?? 0)) || (a.misses.length - b.misses.length));
+    if (!picked.has(j.id) || !profiles.some((p) => p.id === picked.get(j.id))) picked.set(j.id, order[0]?.id);
+    const propBox = el("div", "prop");
+    const cards = [];
+    for (const m of order) {
+      const p = profiles.find((x) => x.id === m.id);
+      if (!p) continue;
+      const card = el("div", "mcard" + (m.best ? " best" : "") + (picked.get(j.id) === m.id ? " sel" : ""));
+      card.onclick = () => {
+        picked.set(j.id, m.id);
+        for (const c of cards) c.el.classList.toggle("sel", c.id === m.id);
+        renderProposal(j, propBox);
+      };
+      cards.push({ id: m.id, el: card });
+      const pm = el("div", "pm" + (m.best ? " best" : "") + (m.misses.length ? " miss" : ""), avatar(p, 34));
+      const body = el("div", "mbody");
+      const name = el("div", "mn", p.name);
+      if (m.best) name.append(el("span", "tag best", "Best match"));
+      body.append(name, el("div", "small " + (m.score == null ? "muted" : ""), scoreNote(j, m, p)));
+      if (!m.misses.length && !m.unknown.length) body.append(el("div", "ok-line", "✓ Meets all client preferences"));
+      if (m.misses.length || m.unknown.length) {
+        const ul = el("ul");
+        for (const x of m.misses) ul.append(el("li", "miss", "✗ " + x));
+        for (const x of m.unknown) ul.append(el("li", "unk", "? " + x));
+        body.append(ul);
+      }
+      if (m.tz) body.append(el("div", "muted small tz-line", "🕒 " + m.tz));
+      card.append(pm, body);
+      box.append(card);
+    }
+    renderProposal(j, propBox);
+    return el("div", null, el("h4", null, "Profile match · click a profile to write a proposal"), box, propBox);
+  }
+
+  // ---------- proposal ----------
+
+  const proposals = new Map(); // job id -> { profile id: proposal } (newest per profile)
+  const loading = new Set();   // job ids being loaded
+  const drafts = new Map();    // "job:profile" -> unsaved edited text
+
+  async function api(path, method = "GET", body) {
+    const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    const raw = await r.text();
+    let d;
+    try { d = JSON.parse(raw); } catch {
+      throw new Error(r.status === 404 ? "The app doesn't know this action yet. Restart it (Ctrl+C, then npm start) and refresh the page." : `Request failed (${r.status})`);
+    }
+    if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
+    return d;
+  }
+
+  // "Web search" switch, on everything Claude writes: both Ask Claude chats, replies, proposals, milestones, estimates.
+  // Remembered per place in this browser.
+  const webOn = (place) => { try { return localStorage.getItem("web:" + place) === "1"; } catch { return false; } };
+  function webToggle(place, title) {
+    const cb = el("input");
+    cb.type = "checkbox"; cb.checked = webOn(place);
+    cb.onchange = () => { try { localStorage.setItem("web:" + place, cb.checked ? "1" : "0"); } catch {} lbl.classList.toggle("on", cb.checked); };
+    const lbl = el("label", "web-toggle" + (cb.checked ? " on" : ""), cb, icon("globe"), "Web search");
+    lbl.title = title;
+    return lbl;
+  }
+
+  function autosize(t) {
+    const fit = () => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, innerHeight * 0.75) + "px"; };
+    t.addEventListener("input", fit);
+    requestAnimationFrame(fit);
+  }
+
+  function renderProposal(j, box) {
+    const pid = picked.get(j.id);
+    const p = profiles.find((x) => x.id === pid);
+    box.replaceChildren();
+    if (!p) return;
+    const key = j.id + ":" + pid;
+    const rerender = () => { if (box.isConnected) renderProposal(j, box); };
+
+    if (!proposals.has(j.id)) {
+      if (!loading.has(j.id)) {
+        loading.add(j.id);
+        api(`/api/jobs/${j.id}/proposals`)
+          .then((d) => proposals.set(j.id, Object.fromEntries(d.proposals.map((x) => [x.profile_id, x]))))
+          .catch(() => proposals.set(j.id, {}))
+          .finally(() => { loading.delete(j.id); rerender(); });
+      }
+      box.append(el("div", "muted small", "Loading proposal…"));
+      return;
+    }
+    const saved = proposals.get(j.id)[pid];
+
+    // Header: whose proposal this is. Proposals are written in the Submit proposal pop-up (the send icon on the row).
+    const head = el("div", "ph");
+    head.append(el("div", "who", avatar(p, 24), `Proposal as ${p.name}`), el("span", "grow"));
+    box.append(head);
+    if (!saved) { box.append(el("div", "hintbox", `No proposal as ${p.name} yet. Write one in the Submit proposal pop-up (the send icon on the row).`)); return; }
+
+    // The proposal: editable, copy, save edits.
+    const ta = el("textarea");
+    ta.value = drafts.get(key) ?? saved.text;
+    autosize(ta);
+    const state = el("span");
+    const save = el("button", "btn sm", "Save edits");
+    const copy = el("button", "btn sm", "Copy");
+    const words = (s) => (s.trim().match(/\S+/g) || []).length;
+    const count = el("span");
+    const upd = () => {
+      const dirty = ta.value !== saved.text;
+      if (dirty) drafts.set(key, ta.value); else drafts.delete(key);
+      state.className = dirty ? "dirty" : "";
+      state.textContent = dirty ? "Unsaved edits" : `Written ${ago(saved.created_at)} · prompt “${saved.prompt_name}”`;
+      save.hidden = !dirty;
+      count.textContent = `${words(ta.value)} words · ${ta.value.length} chars`;
+    };
+    ta.addEventListener("input", upd);
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        const { proposal } = await api(`/api/proposals/${saved.id}`, "PATCH", { text: ta.value });
+        proposals.get(j.id)[pid] = proposal;
+        drafts.delete(key);
+        rerender();
+      } catch (e) { alert(e.message); save.disabled = false; }
+    };
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(ta.value); copy.textContent = "Copied ✓"; }
+      catch { ta.select(); copy.textContent = "Press Ctrl+C"; }
+      setTimeout(() => (copy.textContent = "Copy"), 1500);
+    };
+    const foot = el("div", "pf", state, el("span", "grow"), count, save, copy);
+    upd();
+    box.append(ta, foot);
+  }
+  window.addEventListener("beforeunload", (e) => { if (drafts.size) e.preventDefault(); });
+
+  // ---------- scoring switch ----------
+
+  const scoreOn = document.getElementById("score-on");
+  function renderScoring() {
+    const sw = document.getElementById("score-switch");
+    const st = document.getElementById("score-status");
+    if (!scoring) return;
+    scoreOn.checked = scoring.enabled;
+    scoreOn.disabled = !scoring.hasKey;
+    sw.classList.toggle("disabled", !scoring.hasKey);
+    sw.title = scoring.hasKey ? "" : "Add ANTHROPIC_API_KEY to .env and restart the app to use this.";
+    st.classList.remove("err-text");
+    if (!scoring.hasKey) st.textContent = "Claude API key not set";
+    else if (scoring.lastError) { st.textContent = scoring.lastError; st.classList.add("err-text"); }
+    else if (!scoring.enabled) st.textContent = scoring.scored ? `${scoring.scored} scored · off` : "";
+    else if (scoring.note) st.textContent = scoring.note;
+    else st.textContent = `${scoring.scored} scored` + (scoring.pending ? ` · ${scoring.pending} waiting` : " · all done") + (scoring.failed ? ` · ${scoring.failed} couldn't be scored` : "");
+  }
+  scoreOn.onchange = async () => {
+    try {
+      const r = await fetch("/api/scoring", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: scoreOn.checked }) });
+      scoring = await r.json();
+      renderScoring();
+      load();
+    } catch { scoreOn.checked = !scoreOn.checked; }
+  };
+
+  // Country flag with the name on hover; the name itself if there's no flag for it.
+  function flag(code, name) {
+    if (!name) return null;
+    if (!code) return name;
+    const img = el("img", "flag");
+    img.src = `/flags/${code}.svg`;
+    img.alt = img.title = name;
+    return img;
+  }
+
+  // ---------- table row ----------
+
+  // The furthest stage a job reached, as a label.
+  function stageTag(j) {
+    if (j.declined_at) return Object.assign(el("span", "tag declined", "Declined"), { title: j.declined_reason ?? "" });
+    if (j.interview_at) return el("span", "tag interview", "Interview");
+    if (j.viewed_at) return el("span", "tag viewed", "Viewed");
+    if (j.applied_at) return el("span", "tag applied", "Applied");
+    return null;
+  }
+
+  // Job: the title, and when it was posted (or applied) underneath.
+  function titleCell(j) {
+    const when = tab === "applied" ? `Applied ${ago(j.applied_at)}` : ago(j.published_at ?? j.collected_at);
+    return el("td", "title",
+      el("div", "t1", frag(
+        j.seen_at ? null : el("span", "udot"),
+        tab === "applied" ? null : stageTag(j), // the Status column shows it there
+        // Same rule as the Best matched tab: any profile scored 3+ of 5.
+        tab === "all" && j.matches.some((m) => m.score >= 3) ? el("span", "tag best", "Best match") : null,
+        j.featured ? el("span", "tag feat", "Featured") : null,
+        // Files attached to the post. Vollna only gives the count; open the job on Upwork to see them.
+        j.attachments ? Object.assign(el("span", "tag files", `📎 ${j.attachments} file${j.attachments > 1 ? "s" : ""}`),
+          { title: "The client attached files to this post. Open it on Upwork to see them." }) : null,
+        j.title,
+      )),
+      el("div", "t2", when),
+    );
+  }
+
+  // Budget: the rate or fixed price, big; fixed/hourly, timeline and weekly hours underneath. Estimate icon on the right.
+  function budgetCell(j) {
+    const r = rate(j);
+    const sub = [
+      j.budget_type === "fixed" ? "Fixed" : null,
+      j.duration ? shortLen(j.duration) : null,
+      j.engagement ? shortLen(j.engagement) : null,
+    ].filter(Boolean).flatMap((p, i) => (i ? [el("span", "sep", "·"), p] : [p]));
+    return el("td", "budget-cell",
+      el("div", "bc",
+        el("div", null,
+          el("div", "b1", r ?? el("span", "muted", "Not stated")),
+          sub.length ? el("div", "b2", ...sub) : null),
+        estimateBtn(j)));
+  }
+  // "1 to 3 months" -> "1-3 months", "Less than 30 hrs/week" -> "< 30 hrs/wk", "More than 6 months" -> "6+ months"
+  const shortLen = (s) => s.replace(/^Less than /i, "< ").replace(/^More than (\d+) (.*)$/i, "$1+ $2").replace(/(\d+) to (\d+)/, "$1-$2").replace("hrs/week", "hrs/wk");
+
+  // ☆ / ★: save a job to the Saved tab, or remove it.
+  function starCell(j) {
+    const b = el("button", "ibtn star-btn" + (j.saved_at ? " on" : ""), icon("star"));
+    b.title = j.saved_at ? "Remove from Saved" : "Save job";
+    b.onclick = async (e) => {
+      e.stopPropagation(); // don't open the job
+      const on = !j.saved_at;
+      j.saved_at = on ? new Date().toISOString() : null; // show it right away
+      b.replaceWith(starCell(j));
+      try { await api(`/api/jobs/${j.id}/state`, "PATCH", { saved: on }); }
+      catch (err) { j.saved_at = on ? null : new Date().toISOString(); alert(`Couldn't save: ${err.message}`); }
+      lastKey = null;
+      load(); // tab counts, and the Saved list
+    };
+    return b;
+  }
+
+  // Client: where, spent and rating on top; hire rate, average paid and member since underneath.
+  function clientCell(j) {
+    const c = j.client || {};
+    const hireRate = c.hireRate ?? j.client_hire_rate;
+    const hire = hireRate != null ? Math.round(hireRate * 100) : null;
+    const dot = () => el("span", "sep", "·");
+    const top = [
+      c.totalSpent ? frag(el("b", null, "$" + c.totalSpent), " spent", c.paymentMethodVerified ? el("span", "ok", "✓") : null) : el("span", "muted", "No spend yet"),
+      c.rating ? frag(stars(c.rating), c.reviews ? el("span", "muted", ` (${c.reviews})`) : null) : null,
+    ].filter(Boolean);
+    const bottom = [
+      hire != null ? el("span", hire >= 70 ? "good" : "", `${hire}% hire`) : null,
+      c.avgHourlyRatePaid ? `${money(c.avgHourlyRatePaid)}/hr avg` : null,
+      c.registeredAt ? `since ${monthYear(c.registeredAt)}` : null,
+    ].filter(Boolean);
+    const joined = (parts) => parts.flatMap((p, i) => (i ? [dot(), p] : [p]));
+    const where = flag(j.country_code, c.country);
+    return el("td", "client-cell",
+      el("div", "c1", where, where ? " " : null, ...joined(top)),
+      bottom.length ? el("div", "c2", ...joined(bottom)) : null);
+  }
+
+  const HEADS = {
+    all: [["", "star"], ["Job"], ["Budget"], ["Client"], ["Match"], ["Actions", "r"]],
+    applied: [["Job"], ["Budget"], ["Profile"], ["Status"], ["Client"], ["Actions", "r"]],
+  };
+
+  // ---------- multi-select (checkbox column; Shift+click selects a range) ----------
+  const selected = new Set();
+  let lastPicked = null; // index of the last checkbox clicked, for Shift ranges
+  let headBox = null;
+
+  function syncSelection() {
+    const ids = new Set(currentJobs.map((j) => j.id));
+    for (const id of selected) if (!ids.has(id)) selected.delete(id);
+    for (const tr of rows.querySelectorAll("tr.job")) {
+      const on = selected.has(Number(tr.dataset.id));
+      tr.classList.toggle("picked", on);
+      const cb = tr.querySelector("td.sel input");
+      if (cb) cb.checked = on;
+    }
+    if (headBox) {
+      headBox.checked = currentJobs.length > 0 && selected.size === currentJobs.length;
+      headBox.indeterminate = selected.size > 0 && selected.size < currentJobs.length;
+    }
+    renderActions();
+  }
+
+  function selectCell(j, index) {
+    const cb = el("input");
+    cb.type = "checkbox";
+    const td = el("td", "sel", cb);
+    td.onclick = (e) => {
+      e.stopPropagation(); // don't open the job
+      if (e.target !== cb) cb.checked = !cb.checked;
+      if (e.shiftKey && lastPicked != null) {
+        const [a, b] = [Math.min(lastPicked, index), Math.max(lastPicked, index)];
+        for (const x of currentJobs.slice(a, b + 1)) cb.checked ? selected.add(x.id) : selected.delete(x.id);
+      } else cb.checked ? selected.add(j.id) : selected.delete(j.id);
+      lastPicked = index;
+      syncSelection();
+    };
+    return td;
+  }
+
+  function renderHead() {
+    const cols = HEADS[tab] ?? HEADS.all;
+    COLS = cols.length + 1;
+    headBox = el("input");
+    headBox.type = "checkbox";
+    headBox.onchange = () => {
+      if (headBox.checked) for (const j of currentJobs) selected.add(j.id); else selected.clear();
+      syncSelection();
+    };
+    document.getElementById("thead").replaceChildren(el("tr", null, el("th", "sel", headBox), ...cols.map(([t, c]) => el("th", c, t))));
+  }
+
+  // Marks jobs as opened on the server, then updates the rows in place.
+  async function markOpened(body, label) {
+    try {
+      await api("/api/jobs/seen", "POST", body);
+      const ids = body.all ? null : new Set(body.ids);
+      for (const j of currentJobs) if (!ids || ids.has(j.id)) j.seen_at ??= new Date().toISOString();
+      for (const tr of rows.querySelectorAll("tr.job.unseen")) {
+        if (!ids || ids.has(Number(tr.dataset.id))) { tr.classList.remove("unseen"); tr.querySelector(".udot")?.remove(); }
+      }
+      selected.clear();
+      lastKey = null;
+      load();
+    } catch (e) { alert(`${label}: ${e.message}`); }
+  }
+
+  // Right side of the tabs: selection actions, or "Mark all as opened" and a hint.
+  let unseenCount = 0;
+  function renderActions() {
+    const box = document.getElementById("tab-actions");
+    box.replaceChildren();
+    if (tab !== "interviews" && selected.size) {
+      const unseenSel = currentJobs.filter((j) => selected.has(j.id) && !j.seen_at).length;
+      const mark = el("button", "btn primary sm", "Mark as opened");
+      mark.disabled = !unseenSel;
+      mark.onclick = () => markOpened({ ids: [...selected] }, "Couldn't mark as opened");
+      const clear = el("button", "btn sm", "Clear");
+      clear.onclick = () => { selected.clear(); syncSelection(); };
+      box.append(el("span", "sel-n", `${selected.size} selected`), mark, clear);
+      return;
+    }
+    box.append(TAB_HINTS[tab]);
+    if (tab === "all" && unseenCount) {
+      const all = el("button", "btn sm", `Mark all ${unseenCount} as opened`);
+      all.onclick = () => {
+        if (!confirm(`Mark all ${unseenCount} unopened jobs as opened?`)) return;
+        // With a feed filter, only the jobs of that feed.
+        markOpened(feedId ? { ids: currentJobs.filter((j) => !j.seen_at).map((j) => j.id) } : { all: true }, "Couldn't mark all as opened");
+      };
+      box.append(all);
+    }
+  }
+
+  // Why a proposal was declined. "Other…" lets you type your own.
+  const DECLINE_REASONS = ["Job is closed", "Hired someone else", "Client declined my proposal", "Job was paused or cancelled", "No reply from the client"];
+
+  // A small menu under the anchor to pick a decline reason. Resolves with the reason, or null if closed.
+  function pickDeclineReason(anchor) {
+    document.querySelector(".reason-menu")?.remove();
+    return new Promise((resolve) => {
+      const menu = el("div", "reason-menu");
+      menu.append(el("div", "rm-title", "Why was it declined?"));
+      const done = (v) => { menu.remove(); document.removeEventListener("mousedown", outside, true); document.removeEventListener("keydown", esc, true); resolve(v); };
+      const outside = (e) => { if (!menu.contains(e.target)) done(null); };
+      const esc = (e) => { if (e.key === "Escape") done(null); };
+      for (const r of DECLINE_REASONS) {
+        const b = el("button", "rm-item", r);
+        b.onclick = (e) => { e.stopPropagation(); done(r); };
+        menu.append(b);
+      }
+      const other = el("input"); other.placeholder = "Other reason…"; other.maxLength = 200;
+      const ok = el("button", "btn sm primary", "Save");
+      ok.onclick = (e) => { e.stopPropagation(); if (other.value.trim()) done(other.value.trim()); else other.focus(); };
+      other.onkeydown = (e) => { if (e.key === "Enter") ok.click(); };
+      other.onclick = (e) => e.stopPropagation();
+      menu.append(el("div", "rm-other", other, ok));
+      document.body.append(menu);
+      const r = anchor.getBoundingClientRect();
+      menu.style.top = `${Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+      menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
+      setTimeout(() => { document.addEventListener("mousedown", outside, true); document.addEventListener("keydown", esc, true); });
+    });
+  }
+
+  // Declined on/off: turning it on asks for the reason first.
+  async function toggleDeclined(j, anchor) {
+    if (j.declined_at) return setStage(j, { declined: false });
+    const reason = await pickDeclineReason(anchor);
+    if (reason) await setStage(j, { declined: true, declinedReason: reason });
+  }
+
+  // Declined, with the reason; clicking asks for one, or clears it. after() runs once it's saved.
+  function declinedButton(j, after) {
+    const b = el("button", "btn sm" + (j.declined_at ? " declined-on" : ""),
+      j.declined_at ? `Declined: ${j.declined_reason ?? "no reason given"} ✕` : "Mark as declined");
+    b.title = j.declined_at ? "Click to undo (makes the application active again)" : "The client declined, or the job closed. Archives the application.";
+    b.onclick = async () => { await toggleDeclined(j, b); after?.(); };
+    return b;
+  }
+
+  // Active until the client declines; then archived (with the reason).
+  function archiveTag(j) {
+    if (!j.declined_at) return el("span", "tag active", "Active");
+    const t = el("span", "tag archived", "Archived");
+    t.title = `Declined ${ago(j.declined_at)}${j.declined_reason ? `: ${j.declined_reason}` : ""}`;
+    return t;
+  }
+
+  // Applied tab: Sent → Viewed → Interview → Declined. Click a step to set it.
+  function stepsCell(j) {
+    const box = el("div", "steps");
+    const mk = (label, done, cls, onclick) => {
+      const b = el("button", "step" + (done ? " done" : "") + (cls ? " " + cls : ""), label);
+      b.onclick = (e) => { e.stopPropagation(); onclick?.(b); };
+      if (!onclick) b.disabled = true;
+      return b;
+    };
+    box.append(
+      mk("Sent", true, "", null),
+      mk("Viewed", !!j.viewed_at, "", j.interview_at ? null : () => setStage(j, { viewed: !j.viewed_at })),
+      mk("Interview", !!j.interview_at, "int", () => openChat(j)),
+      mk("Declined", !!j.declined_at, "dec", (b) => toggleDeclined(j, b)),
+    );
+    if (j.declined_at) box.lastChild.title = `${j.declined_reason ?? "No reason given"}\nClick to undo`;
+    const why = j.declined_at && j.declined_reason ? el("span", "muted small why", j.declined_reason) : null;
+    if (why) why.title = j.declined_reason;
+    return el("td", null, box, el("div", "arch", archiveTag(j), why));
+  }
+
+  function profileName(id) {
+    const p = profiles.find((x) => x.id === id);
+    return p ? el("span", "who-cell", avatar(p, 22), p.name) : el("span", "dash", "–");
+  }
+
+  function jobRow(j, index) {
+    const tr = el("tr", "job" + (open.has(j.id) ? " open" : "") + (j.seen_at ? "" : " unseen") + (selected.has(j.id) ? " picked" : ""));
+    tr.dataset.id = j.id;
+    const title = titleCell(j);
+    const pick = selectCell(j, index);
+    pick.firstChild.checked = selected.has(j.id);
+    tr.append(pick);
+
+    if (tab === "applied") {
+      tr.append(title, budgetCell(j), el("td", null, profileName(j.applied_profile_id)), stepsCell(j), clientCell(j), copyCell(j));
+      return tr;
+    }
+    tr.append(el("td", "star", starCell(j)), title, budgetCell(j), clientCell(j), profilesCell(j, true), copyCell(j));
+    return tr;
+  }
+
+  // ---------- rescore & budget/timeline estimate (one Claude call each, per click) ----------
+  const busy = new Set();      // "rescore:<id>" / "estimate:<id>" while Claude works
+  const failed = new Map();    // same keys -> error message, shown until the next try
+
+  async function runJobAction(j, what) {
+    const key = `${what}:${j.id}`;
+    if (busy.has(key)) return;
+    busy.add(key); failed.delete(key);
+    redrawRow(j);
+    try {
+      const d = await api(`/api/jobs/${j.id}/${what}`, "POST", what === "estimate" ? { web: webOn("estimate") } : {});
+      if (d.estimate) {
+        const e = d.estimate;
+        Object.assign(j, { est_posted_budget: e.posted_budget, est_posted_timeline: e.posted_timeline, est_budget_verdict: e.budget_verdict,
+          est_timeline_verdict: e.timeline_verdict, est_budget: e.est_budget, est_timeline: e.est_timeline, est_summary: e.summary, est_at: e.created_at });
+      }
+    } catch (e) { failed.set(key, e.message); }
+    busy.delete(key);
+    redrawRow(j);
+    if (what === "rescore") { lastKey = null; load(); } // new scores, best match and details panel
+  }
+
+  // Re-renders one row's cells in place (the row keeps its click handler, selection and open details panel).
+  function redrawRow(j) {
+    document.querySelectorAll(`.est-line[data-job="${j.id}"]`).forEach((x) => x.replaceWith(estimateLine(j)));
+    const tr = rows.querySelector(`tr.job[data-id="${j.id}"]`);
+    if (!tr) return;
+    const i = currentJobs.findIndex((x) => x.id === j.id);
+    tr.replaceChildren(...jobRow(currentJobs[i] ?? j, i).children);
+  }
+
+  function rescoreBtn(j) {
+    const key = `rescore:${j.id}`;
+    const b = el("button", "ibtn" + (busy.has(key) ? " spin" : ""), icon("refresh"));
+    b.disabled = busy.has(key) || !scoring?.hasKey;
+    b.title = !scoring?.hasKey ? "Add ANTHROPIC_API_KEY to .env and restart."
+      : busy.has(key) ? "Scoring…" : failed.has(key) ? `Couldn't rescore: ${failed.get(key)}\nClick to try again` : "Rescore with Claude";
+    if (failed.has(key)) b.classList.add("err");
+    else if (!busy.has(key)) b.classList.add("hide-idle"); // only on the hovered row
+    b.onclick = (e) => { e.stopPropagation(); runJobAction(j, "rescore"); };
+    return b;
+  }
+
+  // Estimate icon: Claude checks if the posted budget and timeline are enough. The result is in the tooltip;
+  // once there's a result the icon stays visible, colored by the budget verdict (green / amber / red).
+  const VERDICT_CLS = { "enough": "ok", "tight": "tight", "not enough": "low", "not stated": "na" };
+  function estimateBtn(j) {
+    const key = `estimate:${j.id}`;
+    const working = busy.has(key);
+    const b = el("button", "ibtn est" + (working ? " spin" : ""), icon(working ? "refresh" : "calc"));
+    b.disabled = working || !scoring?.hasKey;
+    if (failed.has(key)) b.classList.add("err");
+    else if (j.est_at) b.classList.add("v-" + (VERDICT_CLS[j.est_budget_verdict] ?? "na"));
+    else if (!working) b.classList.add("hide-idle");
+    b.title = !scoring?.hasKey ? "Add ANTHROPIC_API_KEY to .env and restart."
+      : working ? "Estimating…"
+      : failed.has(key) ? `Couldn't estimate: ${failed.get(key)}`
+      : j.est_at ? `Posted: ${j.est_posted_budget} · ${j.est_posted_timeline}\nEstimate: ${j.est_budget} · ${j.est_timeline}\nBudget ${j.est_budget_verdict} · timeline ${j.est_timeline_verdict}`
+      : "Estimate budget & timeline";
+    b.onclick = (e) => { e.stopPropagation(); runJobAction(j, "estimate"); };
+    return b;
+  }
+
+  // The estimate in an open job: the result, a Web search switch and a button (same as the row's calculator icon,
+  // which uses this switch too).
+  function estimateLine(j) {
+    const key = `estimate:${j.id}`;
+    const working = busy.has(key);
+    const btn = el("button", "btn sm", working ? frag(icon("refresh", "spinning"), "Estimating…") : frag(icon("calc"), j.est_at ? "Estimate again" : "Estimate budget & timeline"));
+    btn.type = "button";
+    btn.disabled = working || !scoring?.hasKey;
+    btn.title = !scoring?.hasKey ? "Add ANTHROPIC_API_KEY to .env and restart." : "Claude checks if the posted budget and timeline are enough (it reads the job files too)";
+    btn.onclick = () => runJobAction(j, "estimate");
+    const result = failed.has(key) ? el("span", "err-text small", `Couldn't estimate: ${failed.get(key)}`)
+      : j.est_at ? el("span", "small", el("b", null, "Estimate: "), `${j.est_budget} · ${j.est_timeline}`, el("span", "muted",
+        ` · posted ${j.est_posted_budget} · ${j.est_posted_timeline} · budget ${j.est_budget_verdict}, timeline ${j.est_timeline_verdict}`))
+      : el("span", "muted small", "Is the posted budget and timeline enough for the work?");
+    const line = el("div", "est-line", result, el("span", "grow"),
+      webToggle("estimate", "Let Claude search the web first (e.g. market rates for this kind of work, the client's company). Slower and costs a little more."), btn);
+    line.dataset.job = j.id;
+    return line;
+  }
+
+  // All and Applied tabs: copy the job (title, description, screening questions), or the newest proposal written for it.
+  function copyCell(j) {
+    // Icon buttons; after a click the icon turns into a green check (or the tooltip says what went wrong).
+    const flash = (b, name, ok, tip) => {
+      const old = b.dataset.tip;
+      b.replaceChildren(icon(ok ? "check" : name));
+      b.classList.toggle("done", ok);
+      if (tip) b.dataset.tip = tip;
+      setTimeout(() => { b.replaceChildren(icon(name)); b.classList.remove("done"); b.dataset.tip = old; }, 1400);
+    };
+    const mk = (name, title, get) => {
+      const b = el("button", "ibtn copy", icon(name));
+      b.dataset.tip = title;
+      b.setAttribute("aria-label", title);
+      b.onclick = async (e) => {
+        e.stopPropagation(); // don't open the job
+        try {
+          const text = await get();
+          if (!text) return flash(b, name, false, "Nothing to copy");
+          await navigator.clipboard.writeText(text);
+          flash(b, name, true, "Copied");
+        } catch (err) { flash(b, name, false, "Couldn't copy"); console.error(err); }
+      };
+      return b;
+    };
+    const list = (v) => {
+      if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = v.split(","); } }
+      return Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : [];
+    };
+    const qs = list(j.questions);
+    const skills = list(j.skills);
+    const desc = mk("job", `Copy job: title, description${skills.length ? ", skills" : ""}${qs.length ? ` and ${qs.length} screening question${qs.length > 1 ? "s" : ""}` : ""}`,
+      () => [
+        j.title,
+        j.description,
+        skills.length && `Skills: ${skills.join(", ")}`,
+        qs.length && `Screening questions:\n${qs.map((q, i) => `${i + 1}. ${q}`).join("\n")}`,
+      ].filter(Boolean).join("\n\n"));
+    desc.disabled = !j.title && !j.description;
+    const known = proposals.get(j.id);
+    const hasProp = j.proposal_n > 0 || (known && Object.keys(known).length > 0);
+    const prop = mk("proposal", hasProp ? "Copy proposal (the newest one for this job)" : "No proposal yet\nOpen the job and click a profile to write one", async () => {
+      if (!proposals.has(j.id)) {
+        const d = await api(`/api/jobs/${j.id}/proposals`);
+        proposals.set(j.id, Object.fromEntries(d.proposals.map((x) => [x.profile_id, x])));
+      }
+      const newest = Object.values(proposals.get(j.id)).sort((a, b) => b.id - a.id)[0];
+      return newest?.text || "";
+    });
+    // Disabled buttons don't get mouse events, so the "no proposal yet" tooltip goes on a wrapper.
+    prop.disabled = !hasProp;
+    const propWrap = hasProp ? prop : Object.assign(el("span", "ibtn-wrap", prop), { title: prop.dataset.tip });
+    const url = mk("link", "Copy job link", () => j.url || "");
+    url.disabled = !j.url;
+    const send = el("button", "ibtn send" + (j.bid_at ? " done" : ""), icon("send"));
+    send.title = j.bid_at ? "Proposal details (logged)" : "Submit proposal";
+    send.onclick = (e) => { e.stopPropagation(); openSubmit(j); };
+    const ask = el("button", "ibtn ask" + (j.ask_n ? " done" : ""), icon("ask"));
+    ask.title = j.ask_n ? "Ask Claude (continue the chat)" : "Ask Claude about this job";
+    ask.onclick = (e) => { e.stopPropagation(); openAsk(j); };
+    return el("td", "copy-cell r", el("div", "acts hov", ask, send, el("span", "acts-div"), desc, propWrap, url));
+  }
+
+  // ---------- job stage ----------
+
+  // Saves a stage change, updates the job in place and refreshes the list (labels, counts, tabs).
+  async function setStage(j, body) {
+    try {
+      const { state } = await api(`/api/jobs/${j.id}/state`, "PATCH", body);
+      Object.assign(j, { applied_at: state.applied_at, applied_profile_id: state.profile_id, viewed_at: state.viewed_at, interview_at: state.interview_at, declined_at: state.declined_at, declined_reason: state.declined_reason });
+      lastKey = null;
+      await load();
+    } catch (e) { alert(e.message); }
+  }
+
+  // ---------- Ask Claude: a chat about one job and your profile (drawer on the right) ----------
+  // Two separate chats per job: "job" (the job tabs) and "interview" (the Interviews tab, which also sees
+  // your conversation with the client and always uses the profile you applied with).
+  const askState = new Map(); // "mode:job id" -> { messages, draft, sending, error, profileId }
+  const ASK_STARTERS = ["Am I a good fit for this job?", "Any red flags about this job or client?", "What rate should I bid?",
+    "What should my proposal emphasize?", "What should I ask the client?"];
+  const ASK_STARTERS_IV = ["What should I reply to the client?", "What is the client really asking for?", "Any red flags in this conversation?",
+    "What rate or price should I say?", "What should I ask the client next?"];
+  const askCount = (j, mode) => (mode === "interview" ? j.ask_iv_n : j.ask_n);
+
+  async function openAsk(j, mode = "job", onChange) {
+    const key = `${mode}:${j.id}`;
+    let st = askState.get(key);
+    if (!st) {
+      const best = j.matches?.find((m) => m.best)?.id;
+      st = { messages: [], draft: "", sending: false, error: "", profileId: j.applied_profile_id ?? best ?? picked.get(j.id) ?? profiles[0]?.id ?? null };
+      askState.set(key, st);
+    }
+    try { st.messages = (await api(`/api/jobs/${j.id}/ask?mode=${mode}`)).messages; } catch (e) { st.error = e.message; }
+    showAsk(j, st, mode, onChange);
+  }
+
+  function showAsk(j, st, mode = "job", onChange) {
+    const iv = mode === "interview";
+    const setCount = (n) => {
+      if (iv) j.ask_iv_n = n; else j.ask_n = n;
+      if (iv) onChange?.(); else redrawRow(j);
+    };
+    document.getElementById("ask-drawer")?.remove();
+    const drawer = el("aside", "ask");
+    drawer.id = "ask-drawer";
+    fileDrop(drawer, j, iv ? "ask_iv" : "ask_job"); // paste or drop files anywhere in the panel
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const close = () => { drawer.remove(); document.removeEventListener("keydown", onKey); };
+    document.addEventListener("keydown", onKey);
+
+    const send = async (text) => {
+      text = text.trim();
+      if (!text || st.sending) return;
+      st.sending = true; st.error = ""; st.pending = text; st.draft = "";
+      render();
+      try {
+        const { messages } = await api(`/api/jobs/${j.id}/ask?mode=${mode}`, "POST", { text, profileId: st.profileId, web: webOn(iv ? "ask" : "ask-job") });
+        st.messages.push(...messages);
+        if (!askCount(j, mode)) setCount(messages.length);
+      } catch (e) { st.error = e.message; st.draft = text; }
+      st.sending = false; st.pending = null;
+      if (drawer.isConnected) render();
+    };
+
+    function render() {
+      drawer.replaceChildren();
+      // Header: job, profile to discuss, clear, close
+      const x = el("button", "ibtn", icon("x"));
+      x.title = "Close (Esc)";
+      x.onclick = close;
+      const who = el("select");
+      for (const p of profiles) { const o = el("option", null, p.name); o.value = p.id; who.append(o); }
+      who.value = st.profileId ?? "";
+      who.onchange = () => { st.profileId = Number(who.value); };
+      const clear = el("button", "linkbtn", "Clear chat");
+      clear.disabled = !st.messages.length || st.sending;
+      clear.onclick = async () => {
+        if (!confirm("Delete this conversation?")) return;
+        try { await api(`/api/jobs/${j.id}/ask?mode=${mode}`, "DELETE"); st.messages = []; setCount(0); render(); } catch (e) { alert(e.message); }
+      };
+      drawer.append(el("div", "ask-head",
+        el("div", "ask-t", el("div", "ask-h", icon("ask"), iv ? "Ask Claude · Interview" : "Ask Claude"), el("div", "ask-job", j.title)), x));
+      // Interviews: the profile is the one you applied with, so it's shown, not picked.
+      const ap = iv && profiles.find((p) => p.id === j.applied_profile_id);
+      const whoView = iv ? (ap ? el("span", "who-cell small", avatar(ap, 20), ap.name) : el("span", "muted small", "no profile"))
+        : profiles.length ? who : el("span", "muted small", "no profile");
+      drawer.append(el("div", "ask-bar", el("span", "muted small", iv ? "As" : "About"), whoView, el("span", "grow"),
+        // Each tab's chat remembers its own switch.
+        webToggle(iv ? "ask" : "ask-job", "Let Claude search the web to answer (the client's company, tools, rates, anything current). It lists the pages it used. Slower and costs a little more."), clear));
+      // Files Claude reads in this chat: the job's files and this chat's own (paste or drop anywhere in the panel to add).
+      drawer.append(docsBar(j, iv ? "ask_iv" : "ask_job"));
+
+      // Conversation
+      const log = el("div", "ask-log");
+      if (!st.messages.length && !st.pending) {
+        const chips = el("div", "ask-chips");
+        for (const q of iv ? ASK_STARTERS_IV : ASK_STARTERS) {
+          const c = el("button", "ask-chip", q);
+          c.onclick = () => send(q);
+          chips.append(c);
+        }
+        log.append(el("div", "ask-empty", el("p", null, iv
+          ? "Ask anything while you talk with the client. Claude sees your whole conversation with the client, the job files and the files attached in this chat, the job post, the client details, the profile you applied with, and your proposal and bid. Ask for a file (PDF, Word, Excel, slides…) to get one. Paste or drop files here to add them to this chat only. This chat is separate from the one on the other tabs."
+          : "Ask anything about this job and your profile. Claude sees the job post, the client, your profile, your score, estimate and proposal, the job files and the files attached in this chat. Paste or drop files here to add them to this chat only, and ask for a file (PDF, Word, Excel, slides…) to get one."), chips));
+      }
+      for (const m of st.messages) {
+        const b = el("div", "ask-msg " + m.role, el("div", "ask-text", m.text, outFiles(m.files)));
+        if (m.role === "assistant") {
+          const cp = el("button", "ibtn sm", icon("copy"));
+          cp.title = "Copy";
+          cp.onclick = async () => { try { await navigator.clipboard.writeText(m.text); cp.replaceChildren(icon("check")); cp.classList.add("done"); setTimeout(() => { cp.replaceChildren(icon("copy")); cp.classList.remove("done"); }, 1200); } catch {} };
+          b.append(cp);
+        }
+        log.append(b);
+      }
+      if (st.pending) log.append(el("div", "ask-msg user", el("div", "ask-text", st.pending)), el("div", "ask-msg assistant typing", el("div", "ask-text", "Thinking…")));
+      if (st.error) log.append(el("div", "note err", st.error));
+      drawer.append(log);
+
+      // Composer: Enter sends, Shift+Enter for a new line
+      const ta = el("textarea");
+      ta.rows = 2;
+      ta.placeholder = iv ? "Ask about this conversation…" : "Ask about this job…";
+      ta.value = st.draft;
+      ta.oninput = () => { st.draft = ta.value; go.disabled = st.sending || !ta.value.trim(); };
+      ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(ta.value); } };
+      autosize(ta);
+      const go = el("button", "btn primary sm", icon("send"));
+      go.title = "Send (Enter)";
+      go.disabled = st.sending || !st.draft.trim() || !scoring?.hasKey;
+      go.onclick = () => send(ta.value);
+      drawer.append(el("div", "ask-compose", ta, go));
+      requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (!st.sending) ta.focus(); });
+    }
+
+    render();
+    document.body.append(drawer);
+  }
+
+  // ---------- submit proposal (pop-up laid out like Upwork's "Submit a proposal" page) ----------
+  // Fill it in as you submit on Upwork (or write the proposal here first), then "Log as submitted"
+  // saves every detail and marks the job as applied. Unsaved edits are kept per job until you log them.
+
+  const submitDrafts = new Map(); // job id -> form state not logged yet
+  const DURATION_OPTS = ["Less than 1 month", "1 to 3 months", "3 to 6 months", "More than 6 months"];
+  const usd = (n) => "$" + (Number.isFinite(n) ? n : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // A written proposal = cover letter + answers under a "Screening questions" heading. Split it for Upwork's separate boxes.
+  function splitProposal(text, questions) {
+    const m = /^[ \t]*(?:#{1,6}[ \t]*)?\**[ \t]*screening questions[ \t]*\**[ \t]*:?[ \t]*$/im.exec(text);
+    if (!m || !questions?.length) return { letter: text.trim(), answers: [] };
+    const letter = text.slice(0, m.index).trim();
+    const parts = text.slice(m.index + m[0].length).split(/^[ \t]*\**(\d+)[.)]\**[ \t]+/m); // ["", "1", "answer", "2", "answer"…]
+    const answers = [];
+    for (let i = 1; i < parts.length; i += 2) answers[Number(parts[i]) - 1] = parts[i + 1].trim();
+    return { letter, answers: answers.map((a, i) => (a == null ? a : answerOnly(a, questions?.[i]))) };
+  }
+
+  // Upwork shows the question above the box, so drop a repeated question (and "Q:"/"A:" labels) from the answer.
+  const norm = (s) => s.toLowerCase().replace(/[*_`"“”'’]/g, "").replace(/^(q(uestion)?\s*\d*\s*[:.-]\s*)/, "").replace(/[^a-z0-9]+/g, " ").trim();
+  function answerOnly(answer, question) {
+    let lines = answer.split(/\r?\n/);
+    const first = norm(lines[0] ?? "");
+    const q = question ? norm(question) : "";
+    const isQuestion = first && (q
+      ? first === q || (first.length > 20 && (q.startsWith(first) || first.startsWith(q) || q.includes(first)))
+      : /\?\s*\**\s*$/.test(lines[0]) && lines.length > 1); // no question text to compare: a first line ending in "?"
+    if (isQuestion) lines = lines.slice(1);
+    return lines.join("\n").trim().replace(/^\**\s*a(nswer)?\s*[:.-]\s*\**\s*/i, "").trim();
+  }
+
+  const jobPayType = (j) => (j.budget_type === "hourly" || j.budget_type === "fixed" ? j.budget_type : null);
+
+  function questionsOf(j) {
+    let v = j.questions;
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = []; } }
+    return Array.isArray(v) ? v.map(String).filter(Boolean) : [];
+  }
+
+  async function openSubmit(j) {
+    const qs = questionsOf(j);
+    let saved = null;
+    try {
+      const [s] = await Promise.all([
+        api(`/api/jobs/${j.id}/submission`),
+        proposals.has(j.id) ? null : api(`/api/jobs/${j.id}/proposals`).then((d) => proposals.set(j.id, Object.fromEntries(d.proposals.map((x) => [x.profile_id, x])))),
+      ]);
+      saved = s.submission;
+    } catch (e) { return alert(`Couldn't open: ${e.message}`); }
+
+    let f = submitDrafts.get(j.id);
+    if (!f && saved) {
+      f = {
+        profileId: saved.profile_id, payType: saved.pay_type, hourlyRate: saved.hourly_rate ?? "", feePct: saved.fee_pct,
+        fixedMode: saved.fixed_mode ?? "milestone", milestones: saved.milestones.length ? saved.milestones : [{ description: "", due: "", amount: "" }],
+        total: saved.total ?? "", duration: saved.duration ?? "", connects: saved.connects ?? "", boost: saved.boost,
+        coverLetter: saved.cover_letter, answers: qs.map((q, i) => saved.answers[i]?.answer ?? ""), attachments: saved.attachments,
+      };
+    }
+    if (!f) {
+      const pid = j.applied_profile_id ?? picked.get(j.id) ?? profiles[0]?.id;
+      f = {
+        profileId: pid, payType: j.budget_type === "fixed" ? "fixed" : "hourly",
+        hourlyRate: j.budget_type === "hourly" ? (j.hourly_max ?? j.hourly_min ?? "") : "", feePct: 10,
+        fixedMode: "milestone", milestones: [{ description: "", due: "", amount: j.budget_type === "fixed" ? (j.fixed_amount ?? "") : "" }],
+        total: j.budget_type === "fixed" ? (j.fixed_amount ?? "") : "", duration: DURATION_OPTS.includes(j.duration) ? j.duration : "",
+        connects: j.connects ?? "", boost: 0, coverLetter: "", answers: qs.map(() => ""), attachments: "",
+      };
+      fillFromProposal(j, f, qs); // the newest proposal already written for this profile, if any
+    }
+    if (jobPayType(j)) f.payType = jobPayType(j); // the job decides
+    if (j.connects != null) f.connects = j.connects;
+    submitDrafts.set(j.id, f);
+    showSubmit(j, f, qs, !!saved);
+  }
+
+  function fillFromProposal(j, f, qs) {
+    const p = proposals.get(j.id)?.[f.profileId];
+    if (!p) return false;
+    const { letter, answers } = splitProposal(p.text, qs);
+    f.coverLetter = letter;
+    f.answers = qs.map((_, i) => answers[i] ?? "");
+    return true;
+  }
+
+  function showSubmit(j, f, qs, isSaved) {
+    document.getElementById("submit-modal")?.remove();
+    const bg = el("div", "modal-bg");
+    bg.id = "submit-modal";
+    const modal = el("div", "modal");
+    bg.append(modal);
+    const close = () => { bg.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    bg.onmousedown = (e) => { if (e.target === bg) close(); };
+    let writing = false;
+    let dividing = false;
+    let descOpen = false;
+    let error = "";
+
+    // Small helpers: labelled input bound to f[key]; copy button for a text box.
+    const input = (key, type = "text", attrs = {}) => {
+      const i = el("input");
+      i.type = type;
+      i.value = f[key] ?? "";
+      Object.assign(i, attrs);
+      i.oninput = () => { f[key] = i.value; totals(); };
+      return i;
+    };
+    const copyBtn = (get) => {
+      const b = el("button", "ibtn", icon("copy"));
+      b.type = "button";
+      b.title = "Copy";
+      b.onclick = async () => { try { await navigator.clipboard.writeText(get()); b.replaceChildren(icon("check")); b.classList.add("done"); setTimeout(() => { b.replaceChildren(icon("copy")); b.classList.remove("done"); }, 1200); } catch {} };
+      return b;
+    };
+    const area = (value, oninput, rows, placeholder) => {
+      const t = el("textarea");
+      t.value = value;
+      t.rows = rows;
+      t.placeholder = placeholder ?? "";
+      t.oninput = () => oninput(t.value);
+      autosize(t);
+      return t;
+    };
+
+    const totalEls = {};
+    function totals() {
+      const fee = Number(f.feePct) || 0;
+      const gross = f.payType === "hourly" ? Number(f.hourlyRate) || 0
+        : f.fixedMode === "milestone" ? f.milestones.reduce((s, m) => s + (Number(m.amount) || 0), 0) : Number(f.total) || 0;
+      const unit = f.payType === "hourly" ? "/hr" : "";
+      if (totalEls.total) totalEls.total.textContent = usd(gross);
+      if (totalEls.fee) totalEls.fee.textContent = "−" + usd(gross * fee / 100) + unit;
+      if (totalEls.receive) totalEls.receive.textContent = usd(gross * (1 - fee / 100)) + unit;
+    }
+
+    function render() {
+      const p = profiles.find((x) => x.id === Number(f.profileId));
+      modal.replaceChildren();
+
+      // Header
+      const x = el("button", "ibtn", icon("x"));
+      x.onclick = close;
+      x.title = "Close (Esc)";
+      modal.append(el("div", "m-head", el("h2", null, "Submit a proposal"), isSaved ? el("span", "badge ok", "Logged") : null, el("span", "grow"), x));
+
+      const body = el("div", "m-body");
+      modal.append(body);
+
+      // Proposal settings
+      const who = el("select");
+      for (const pr of profiles) { const o = el("option", null, pr.name); o.value = pr.id; who.append(o); }
+      who.value = f.profileId;
+      who.onchange = () => {
+        f.profileId = Number(who.value);
+        if (!f.coverLetter.trim() && fillFromProposal(j, f, qs)) { /* filled from that profile's saved proposal */ }
+        render();
+      };
+      body.append(el("section", "m-sec",
+        el("h3", null, "Proposal settings"),
+        el("div", "m-row", el("label", null, "Propose with"), who),
+        el("div", "m-row", el("label", null, "Connects required"),
+          j.connects != null ? el("span", "m-fixed", `${j.connects} Connects`) : input("connects", "number", { min: 0, className: "w-sm" }))));
+
+      // Job details
+      // Short description with "Show more" for the full text (stays open while you work in the pop-up).
+      const desc = (j.description || "").trim();
+      const long = desc.length > 420;
+      const descEl = el("p", "m-desc", long && !descOpen ? desc.slice(0, 420).trimEnd() + "…" : desc);
+      const more = long ? el("button", "linkbtn", descOpen ? "Show less" : "Show more") : null;
+      if (more) { more.type = "button"; more.onclick = () => { descOpen = !descOpen; render(); }; }
+      body.append(el("section", "m-sec",
+        el("h3", null, "Job details"),
+        el("div", "m-job", el("b", null, j.title)),
+        el("div", "muted small", ...[ago(j.published_at ?? j.collected_at), rate(j), j.duration, j.engagement]
+          .filter(Boolean).flatMap((p, i) => (i ? [el("span", "sep", "·"), p] : [p]))),
+        descEl, more,
+        el("div", "m-link", link(j.url, frag("View job posting", icon("external")), "open-link")),
+        docsBar(j, "job"))); // the job's files: every Claude feature reads them
+
+      // Terms
+      const terms = el("section", "m-sec", el("h3", null, "Terms"));
+      // Set by the job; you only pick it when the job doesn't say.
+      let typeEl;
+      if (jobPayType(j)) typeEl = el("span", "m-fixed", jobPayType(j) === "hourly" ? "Hourly" : "Fixed price");
+      else {
+        typeEl = el("div", "seg2");
+        for (const [k, label] of [["hourly", "Hourly"], ["fixed", "Fixed price"]]) {
+          const b = el("button", f.payType === k ? "on" : "", label);
+          b.type = "button";
+          b.onclick = () => { f.payType = k; render(); };
+          typeEl.append(b);
+        }
+      }
+      terms.append(el("div", "m-row", el("label", null, "Contract type"), typeEl));
+      const budget = rate(j);
+      if (budget || j.est_at) terms.append(el("div", "m-hint", budget ? `Client's budget: ${budget}${j.budget_type === "fixed" ? " fixed" : ""}` : null,
+        budget && j.est_at ? el("span", "sep", "·") : null, j.est_at ? `Claude's estimate: ${j.est_budget} · ${j.est_timeline}` : null));
+
+      if (f.payType === "hourly") {
+        terms.append(el("div", "m-row", el("label", null, "Hourly rate", el("small", null, "Total amount the client will see")),
+          el("div", "money", "$", input("hourlyRate", "number", { min: 0, step: "0.01" }), "/hr")));
+      } else {
+        const how = el("div", "radios");
+        for (const [k, label, hint] of [["milestone", "By milestone", "Divide the project into smaller segments"], ["project", "By project", "Get paid in full when the project is done"]]) {
+          const r = el("label", "radio" + (f.fixedMode === k ? " on" : ""));
+          const i = el("input"); i.type = "radio"; i.name = "fixedMode"; i.checked = f.fixedMode === k;
+          i.onchange = () => { f.fixedMode = k; render(); };
+          r.append(i, el("span", null, el("b", null, label), el("small", null, hint)));
+          how.append(r);
+        }
+        terms.append(el("div", "m-row top", el("label", null, "How do you want to be paid?"), how));
+
+        // Claude splits the total into milestones (deliverable, due date, amount); amounts add up to the total.
+        const totalNow = () => (f.fixedMode === "milestone" ? f.milestones.reduce((s, m) => s + (Number(m.amount) || 0), 0) : 0)
+          || Number(f.total) || Number(j.fixed_amount) || 0;
+        const divTotal = totalNow();
+        const div = el("button", "btn sm", dividing ? frag(icon("refresh", "spinning"), "Dividing…") : frag(icon("sparkle"), "Divide into milestones"));
+        div.type = "button";
+        div.disabled = dividing || !scoring?.hasKey;
+        div.onclick = async () => {
+          const divTotal = totalNow();
+          if (!divTotal) { error = "Enter your price first"; return render(); }
+          if (f.fixedMode === "milestone" && f.milestones.some((m) => m.description.trim()) && !confirm("Replace your milestones with Claude's?")) return;
+          dividing = true; error = ""; render();
+          try {
+            const { milestones } = await api(`/api/jobs/${j.id}/milestones`, "POST", { total: divTotal, guide: f.msGuide ?? "", web: webOn("milestones") });
+            f.fixedMode = "milestone";
+            f.milestones = milestones;
+          } catch (e) { error = e.message; }
+          dividing = false;
+          if (bg.isConnected) render();
+        };
+        const guide = el("textarea", "ms-guide");
+        guide.rows = 2;
+        guide.value = f.msGuide ?? "";
+        guide.placeholder = "Guide for the split (optional), e.g. “3 milestones, first one $500 for the design, deliver everything in 4 weeks”";
+        guide.oninput = () => { f.msGuide = guide.value; };
+        autosize(guide);
+        // Files only the milestone split reads: paste or drop them anywhere in this box.
+        const divBox = el("div", "div-box", guide, docsBar(j, "milestones"), el("div", "div-row", div,
+          el("span", "muted small grow", divTotal ? `Splits your total (now ${usd(divTotal)}) into deliverables with due dates` : "Splits your total into deliverables with due dates"),
+          webToggle("milestones", "Let Claude search the web first (e.g. typical timelines and prices for this kind of work). Slower and costs a little more.")));
+        fileDrop(divBox, j, "milestones");
+        terms.append(el("div", "m-row top", el("label", null, "Milestone guide", el("small", null, "Optional · how Claude should split it")), divBox));
+        if (f.fixedMode === "milestone") {
+          const list = el("div", "ms");
+          f.milestones.forEach((m, i) => {
+            const d = el("input"); d.placeholder = "Description"; d.value = m.description; d.oninput = () => { m.description = d.value; };
+            const due = el("input"); due.type = "date"; due.value = m.due; due.oninput = () => { m.due = due.value; };
+            const amt = el("input"); amt.type = "number"; amt.min = 0; amt.step = "0.01"; amt.placeholder = "Amount"; amt.value = m.amount;
+            amt.oninput = () => { m.amount = amt.value; totals(); };
+            const rm = el("button", "ibtn", icon("x"));
+            rm.type = "button"; rm.title = "Remove milestone"; rm.disabled = f.milestones.length === 1;
+            rm.onclick = () => { f.milestones.splice(i, 1); render(); };
+            list.append(el("div", "ms-row", el("span", "ms-n", String(i + 1)), d, due, el("div", "money", "$", amt), rm));
+          });
+          const add = el("button", "linkbtn", "+ Add milestone");
+          add.type = "button";
+          add.onclick = () => { f.milestones.push({ description: "", due: "", amount: "" }); render(); };
+          terms.append(list, add);
+          terms.append(el("div", "m-row", el("label", null, "Total price of project"), totalEls.total = el("b", "m-amt")));
+        } else {
+          terms.append(el("div", "m-row", el("label", null, "Bid", el("small", null, "Total amount the client will see")),
+            el("div", "money", "$", input("total", "number", { min: 0, step: "0.01" }))));
+        }
+      }
+      terms.append(
+        el("div", "m-row", el("label", null, "Service fee", el("small", null, "As shown on Upwork")),
+          el("div", "fee", el("div", "money", input("feePct", "number", { min: 0, max: 99, step: "0.1", className: "w-xs" }), "%"), totalEls.fee = el("span", "m-amt muted"))),
+        el("div", "m-row", el("label", null, "You'll receive", el("small", null, "After the service fee")), totalEls.receive = el("b", "m-amt")));
+      if (f.payType === "fixed") {
+        const dur = el("select");
+        dur.append(el("option", null, "Select a duration"));
+        dur.firstChild.value = "";
+        for (const d of DURATION_OPTS) { const o = el("option", null, d); o.value = d; dur.append(o); }
+        dur.value = f.duration;
+        dur.onchange = () => { f.duration = dur.value; };
+        terms.append(el("div", "m-row", el("label", null, "How long will this project take?"), dur));
+      }
+      body.append(terms);
+
+      // Boost
+      body.append(el("section", "m-sec",
+        el("h3", null, "Boost your proposal"),
+        el("div", "m-row", el("label", null, "Bid Connects", el("small", null, "Optional · extra Connects to show higher")), input("boost", "number", { min: 0, className: "w-sm" }))));
+
+      // Additional details: cover letter (+ Write proposal), screening answers, attachments
+      const add = el("section", "m-sec", el("h3", null, "Additional details"));
+      const prompts = p?.proposal_prompts ?? [];
+      const psel = el("select");
+      for (const pr of prompts) { const o = el("option", null, pr.title); o.value = pr.id; psel.append(o); }
+      // With a cover letter already there, Claude rewrites it (following the guide) instead of starting over.
+      const hasDraft = () => !!(f.coverLetter.trim() || f.answers.some((a) => a.trim()));
+      const write = el("button", "btn primary sm");
+      write.type = "button";
+      write.disabled = writing || !prompts.length || !scoring?.hasKey;
+      // Label follows what's in the boxes as you type.
+      const label = () => {
+        if (writing) return write.replaceChildren(icon("refresh", "spinning"), f.rewriting ? "Rewriting…" : "Writing…");
+        write.textContent = hasDraft() ? "Rewrite proposal" : "Write proposal";
+        write.title = !scoring?.hasKey ? "Add ANTHROPIC_API_KEY to .env and restart." : !prompts.length ? `${p?.name ?? "This profile"} has no proposal prompts yet (Profiles page)`
+          : hasDraft() ? "Claude rewrites your current cover letter and answers, following the guide" : "";
+      };
+      label();
+      write.onclick = async () => {
+        const rewriting = f.rewriting = hasDraft();
+        writing = true; error = ""; render();
+        try {
+          const current = rewriting ? [f.coverLetter.trim(), ...(qs.length && f.answers.some((a) => a.trim())
+            ? ["Screening questions", ...qs.map((q, i) => `${i + 1}. ${q}\n${(f.answers[i] ?? "").trim()}`)] : [])].join("\n\n") : "";
+          const { proposal } = await api(`/api/jobs/${j.id}/proposals`, "POST", { profileId: f.profileId, promptId: Number(psel.value), guide: f.propGuide ?? "", current, web: webOn("proposal") });
+          (proposals.get(j.id) ?? proposals.set(j.id, {}).get(j.id))[f.profileId] = proposal;
+          j.proposal_n = (j.proposal_n || 0) + 1;
+          if (rewriting) f.undoProposal = { letter: f.coverLetter, answers: [...f.answers] }; // so you can go back
+          const { letter, answers } = splitProposal(proposal.text, qs);
+          f.coverLetter = letter;
+          f.answers = qs.map((_, i) => answers[i] ?? "");
+        } catch (e) { error = e.message; }
+        writing = false;
+        if (bg.isConnected) render();
+      };
+      let undo = null;
+      if (f.undoProposal && !writing) {
+        undo = el("button", "linkbtn", "Undo rewrite");
+        undo.type = "button"; undo.style.marginTop = "0";
+        undo.title = "Go back to the cover letter and answers before the last rewrite";
+        undo.onclick = () => { f.coverLetter = f.undoProposal.letter; f.answers = f.undoProposal.answers; f.undoProposal = null; render(); };
+      }
+      // Your guide for Claude, used by Write and Rewrite (like the milestone guide).
+      const pguide = el("textarea", "ms-guide p-guide");
+      pguide.rows = 2;
+      pguide.value = f.propGuide ?? "";
+      pguide.placeholder = "e.g. “Keep it under 150 words, lead with my Shopify app project, ask about their deadline” or “…and make a one-page PDF plan to attach”. Paste or drop files here.";
+      pguide.oninput = () => { f.propGuide = pguide.value; };
+      autosize(pguide);
+      add.append(el("div", "m-lbl", el("label", null, "Proposal guide"), el("span", "muted small", "optional · how Claude should write or rewrite it")), pguide);
+      // Files only the proposal writer reads (it reads the job files too). Paste or drop them anywhere in this section.
+      add.append(docsBar(j, "proposal"));
+      fileDrop(add, j, "proposal");
+      add.append(el("div", "m-lbl", el("label", null, "Cover letter"), el("span", "grow"),
+        undo, prompts.length > 1 ? psel : null,
+        webToggle("proposal", "Let Claude search the web while writing (e.g. the client's company, a tool the job mentions). Slower and costs a little more."),
+        write, copyBtn(() => f.coverLetter)));
+      if (writing) add.append(el("div", "writing", `Claude is ${f.rewriting ? "rewriting" : "writing"} the proposal… this can take up to a minute.`));
+      add.append(area(f.coverLetter, (v) => { f.coverLetter = v; label(); }, 10, "Write your cover letter, or click “Write proposal”"));
+      // Files Claude made with the newest proposal for this profile (to attach on Upwork).
+      const made = proposals.get(j.id)?.[f.profileId]?.files;
+      if (made?.length && !writing) add.append(el("div", "m-lbl", el("label", null, "Files Claude made"), el("span", "muted small", "attach them on Upwork with the proposal")), outFiles(made));
+      qs.forEach((q, i) => {
+        add.append(el("div", "m-lbl", el("label", null, `${i + 1}. ${q}`), el("span", "grow"), copyBtn(() => f.answers[i])),
+          area(f.answers[i] ?? "", (v) => { f.answers[i] = v; label(); }, 3));
+      });
+      add.append(el("div", "m-lbl", el("label", null, "Attachments"), el("span", "muted small", "optional · file names, for your log")), input("attachments", "text", { placeholder: "e.g. portfolio.pdf, case-study.pdf" }));
+      body.append(add);
+
+      // Footer
+      const save = el("button", "btn primary", isSaved ? "Update log" : "Log as submitted");
+      save.onclick = async () => {
+        save.disabled = true;
+        try {
+          await api(`/api/jobs/${j.id}/submission`, "PUT", { ...f, answers: qs.map((q, i) => ({ question: q, answer: f.answers[i] ?? "" })) });
+          submitDrafts.delete(j.id);
+          close();
+          lastKey = null;
+          load();
+        } catch (e) { error = e.message; render(); }
+      };
+      const cancel = el("button", "btn", "Cancel");
+      cancel.onclick = close;
+      modal.append(el("div", "m-foot",
+        error ? el("div", "note err", error) : el("span", "muted small", isSaved ? "Saving updates the log." : "Saving logs these details and marks the job as applied."),
+        el("span", "grow"), cancel, save));
+      totals();
+    }
+
+    render();
+    document.body.append(bg);
+  }
+
+  // Interviews tab, with this job's chat selected. Moves the job to the interview stage if needed.
+  async function openChat(j) {
+    if (!j.interview_at) await setStage(j, { interview: true });
+    if (!j.interview_at) return;
+    chatJob = j.id;
+    switchTab("interviews");
+  }
+
+  // Top of the details panel: track whether you applied, with which profile, and what the client did.
+  function stageBar(j) {
+    const bar = el("div", "stage" + (j.applied_at ? " on" : ""));
+    if (!profiles.length) return null;
+    if (!j.applied_at) {
+      const sel = el("select");
+      for (const p of profiles) { const o = el("option", null, p.name); o.value = p.id; sel.append(o); }
+      sel.value = picked.get(j.id) ?? profiles[0].id;
+      const go = el("button", "btn sm", "Just mark as applied");
+      go.onclick = () => setStage(j, { applied: true, profileId: Number(sel.value) });
+      bar.append(frag(el("span", "muted small", "Not applied yet"), el("span", "grow"),
+        profiles.length > 1 ? frag(el("span", "muted small", "as"), sel) : null, go));
+      return bar;
+    }
+    const p = profiles.find((x) => x.id === j.applied_profile_id);
+    const who = el("span", "who-cell", archiveTag(j), el("b", null, `✓ Applied ${ago(j.applied_at)}`), p ? frag(el("span", "muted", "as"), avatar(p, 20), p.name) : null);
+    const viewed = el("label", "chk");
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = !!j.viewed_at; cb.disabled = !!j.interview_at;
+    cb.onchange = () => setStage(j, { viewed: cb.checked });
+    viewed.append(cb, "Client viewed it");
+    const declined = declinedButton(j);
+    const chat = el("button", "btn sm " + (j.interview_at ? "primary" : ""), j.interview_at ? "Open chat →" : "Client messaged me →");
+    chat.onclick = () => openChat(j);
+    const undo = el("button", "linkbtn", "Undo");
+    undo.style.marginTop = "0";
+    undo.onclick = () => { if (confirm("Remove this job from Applied? Its chat messages are kept.")) setStage(j, { applied: false }); };
+    const log = el("button", "btn sm", icon("send"), j.bid_at ? "Proposal details" : "Log proposal details");
+    log.onclick = () => openSubmit(j);
+    const bid = j.bid_at ? el("span", "muted small", "Your bid: " + (j.bid_type === "hourly" ? usd(j.bid_rate) + "/hr" : usd(j.bid_total) + " fixed")) : null;
+    bar.append(who, bid, el("span", "grow"), log, viewed, declined, chat, undo);
+    return bar;
+  }
+
+  // ---------- details panel ----------
+
+  function jobOverview(j, p) {
+    const box = el("div", "box");
+
+    // Key facts at a glance
+    const top = el("div", "topline", link(j.url, frag("Open on Upwork", icon("external")), "open-link"));
+    const facts = el("div", "pills");
+    const r = rate(j);
+    if (r) facts.append(pill(frag(el("b", null, r), j.budget_type === "hourly" ? "" : " fixed")));
+    if (p.jobType) facts.append(pill(p.jobType));
+    if (p.experienceLevel) facts.append(pill(p.experienceLevel));
+    if (p.durationLabel) facts.append(pill(p.durationLabel));
+    if (p.engagementLabel) facts.append(pill(p.engagementLabel));
+    if (p.connectsPrice != null) facts.append(pill(`${p.connectsPrice} Connects`));
+    if (p.isFeatured) facts.append(pill("Featured", "amber"));
+    if (p.isUpworkEnterpriseClient) facts.append(pill("Enterprise client", "amber"));
+    if (p.usOnly) facts.append(pill("US only", "red"));
+    if (p.ukOnly) facts.append(pill("UK only", "red"));
+    if (p.jobAttachmentsCount) facts.append(pill(`📎 ${p.jobAttachmentsCount} file${p.jobAttachmentsCount > 1 ? "s" : ""} attached`));
+    if (p.publishedAt) facts.append(pill(`Posted ${new Date(p.publishedAt).toLocaleString()}`));
+    top.append(facts);
+    box.append(top);
+
+    // What the client is asking for in a freelancer
+    const q = p.preferredQualifications || {};
+    const reqs = el("div", "pills");
+    if (q.minJobSuccessScore) reqs.append(pill(`JSS ≥ ${q.minJobSuccessScore}%`, "amber"));
+    if (q.talentType) reqs.append(pill(`${q.talentType} only`, "amber"));
+    if (q.risingTalent) reqs.append(pill(`Rising Talent: ${q.risingTalent}`, "amber"));
+    if (q.prefEnglishSkill) reqs.append(pill(`English: ${q.prefEnglishSkill}`, "amber"));
+    if (q.locations?.length) reqs.append(pill(`Location: ${q.locations.join(", ")}`, "amber"));
+    if (q.languages?.length) reqs.append(pill(`Languages: ${q.languages.join(", ")}`, "amber"));
+    if (reqs.childElementCount) box.append(el("div", "sec", el("h4", null, "Client prefers"), reqs));
+
+    // Description, clamped with "show more" when long
+    const desc = el("div", "desc", p.description || "(no description)");
+    const descSec = el("div", "sec", el("h4", null, "Description"), desc);
+    if ((p.description || "").length > 700) {
+      desc.classList.add("clamp");
+      const more = el("button", "linkbtn", "Show full description");
+      more.onclick = () => { const c = desc.classList.toggle("clamp"); more.textContent = c ? "Show full description" : "Show less"; };
+      descSec.append(more);
+    }
+    box.append(descSec);
+
+    if (p.skills?.length) box.append(el("div", "sec", el("h4", null, "Skills"), el("div", "pills", ...p.skills.map((s) => pill(s)))));
+    if (p.categories?.length) box.append(el("div", "sec", el("h4", null, "Category"), document.createTextNode(p.categories.join(" › "))));
+
+    if (p.clientQuestions?.length) {
+      box.append(el("div", "sec",
+        el("h4", null, `Screening questions (${p.clientQuestions.length})`),
+        el("ol", "qs", ...p.clientQuestions.map((x) => el("li", null, x))),
+      ));
+    }
+    return box;
+  }
+
+  function clientCard(p) {
+    const c = p.clientDetails || {};
+    const box = el("aside", "box");
+    box.append(el("h4", null, "Client"));
+    box.append(el("div", "client-loc", [c.city, c.country].filter(Boolean).join(", ") || "Location unknown"));
+    const sub = [];
+    if (c.countryTimezoneTime) sub.push(`local time ${c.countryTimezoneTime}`);
+    if (c.registeredAt) sub.push(`member since ${monthYear(c.registeredAt)}`);
+    box.append(el("div", "client-sub", sub.join(" · ")));
+
+    const hireRate = c.hireRate ?? p.clientHireRate;
+    const hire = hireRate != null ? Math.round(hireRate * 100) : null;
+    const stat =(v, k) => el("div", "stat", el("div", "v", v ?? el("span", "dash", "–")), el("div", "k", k));
+    box.append(el("div", "stats",
+      stat(c.totalSpent ? "$" + c.totalSpent : null, "spent"),
+      stat(c.totalHires, "hires"),
+      stat(hire != null ? el("span", hire >= 70 ? "good" : hire < 30 ? "bad" : "", `${hire}%`) : null, "hire rate"),
+      stat(c.rating ? stars(c.rating) : null, `rating${c.reviews ? ` · ${c.reviews} reviews` : ""}`),
+      stat(c.avgHourlyRatePaid ? money(c.avgHourlyRatePaid) : null, "avg hourly paid"),
+      stat(c.totalHoursPaid ? Math.round(c.totalHoursPaid).toLocaleString() : null, "hours paid"),
+      stat(c.jobsPosted, "jobs posted"),
+      stat(c.jobsOpen, "open jobs"),
+      stat(c.jobsActive, "active contracts"),
+    ));
+
+    const badges = el("div", "pills");
+    badges.style.marginTop = "12px";
+    badges.append(c.paymentMethodVerified ? pill("✓ Payment verified", "green") : pill("Payment not verified", "red"));
+    if (c.phoneVerified) badges.append(pill("✓ Phone verified", "green"));
+    if (p.isUpworkEnterpriseClient) badges.append(pill("Enterprise", "amber"));
+    box.append(badges);
+
+    const kv = el("dl", "kv");
+    const add = (k, v) => { if (v != null && v !== "") kv.append(el("dt", null, k), el("dd", null, String(v))); };
+    add("Industry", c.industry);
+    add("Company size", c.companySize);
+    add("Time zone", c.countryTimezone);
+    add("Client rank", c.rankLevel);
+    const rd = c.rankDowngradeReason;
+    if (rd && (rd.lowReviews || rd.cappedAt)) {
+      add("Rank lowered", [
+        rd.cappedAt != null ? `capped at ${rd.cappedAt}` : null,
+        rd.lowReviews != null ? `${rd.lowReviews} low review${rd.lowReviews === 1 ? "" : "s"}${rd.scoredReviews ? ` of ${rd.scoredReviews}` : ""}` : null,
+        rd.recentLowReviews ? `${rd.recentLowReviews} recent` : null,
+      ].filter(Boolean).join(" · "));
+    }
+    if (kv.childElementCount) box.append(kv);
+    return box;
+  }
+
+  function historySection(p) {
+    const h = (p.clientWorkHistory || []).slice().sort((a, b) => new Date(b.start_date || 0) - new Date(a.start_date || 0));
+    const sec = el("div", "box history");
+    if (!h.length) {
+      sec.append(el("h4", null, "Client history"), el("div", "muted small", "No past contracts listed. This may be a new client."));
+      return sec;
+    }
+
+    // Summary of how this client hires and reviews
+    const given = h.map((x) => x.feedback?.score).filter((s) => s > 0);
+    const received = h.map((x) => x.feedback_to_client?.score).filter((s) => s > 0);
+    const hourlyRates = h.filter((x) => x.job_info?.type === "HOURLY").map((x) => x.rate?.amount).filter((n) => n > 0);
+    const active = h.filter((x) => x.status === "ACTIVE").length;
+    const hourly = h.filter((x) => x.job_info?.type === "HOURLY").length;
+    const fixed = h.filter((x) => x.job_info?.type === "FIXED").length;
+    const low = given.filter((s) => s < 4).length;
+
+    const summary = el("div", "pills summary");
+    summary.append(pill(frag(el("b", null, String(h.length)), " past contracts")));
+    if (active) summary.append(pill(`${active} active now`, "green"));
+    if (hourly || fixed) summary.append(pill(`${hourly} hourly · ${fixed} fixed`));
+    if (given.length) summary.append(pill(frag("Gives freelancers ", stars(avg(given)), ` avg (${given.length})`), avg(given) >= 4.5 ? "green" : avg(given) < 4 ? "red" : ""));
+    if (low) summary.append(pill(`${low} review${low > 1 ? "s" : ""} under 4★`, "red"));
+    if (received.length) summary.append(pill(frag("Freelancers rate them ", stars(avg(received))), avg(received) >= 4.5 ? "green" : ""));
+    if (hourlyRates.length) {
+      const lo = Math.min(...hourlyRates), hi = Math.max(...hourlyRates);
+      summary.append(pill(`Pays ${lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`}/hr · avg ${money(avg(hourlyRates))}`, "", "Hourly rates on past contracts"));
+    }
+    sec.append(el("h4", null, "Client history"), summary);
+
+    const comment = (text) => {
+      const d = el("div", "comment", text);
+      d.onclick = () => d.classList.toggle("full");
+      return d;
+    };
+
+    const row = (x) => {
+      const ji = x.job_info || {};
+      const start = x.start_date ? new Date(x.start_date) : null;
+      const end = x.end_date ? new Date(x.end_date) : null;
+      const period = start
+        ? frag(
+            // Both dates carry their year: "Aug 8 2024 – Feb 22 2025".
+            `${shortDate(start)} ${start.getFullYear()}${end ? ` – ${shortDate(end)} ${end.getFullYear()}` : ""}`,
+            el("div", "tiny", x.status === "ACTIVE" ? el("span", "status-active", "● Active") : end ? span((end - start) / 86400000) : ""),
+          )
+        : null;
+      const fb = x.feedback, fc = x.feedback_to_client;
+      return el("tr", null,
+        el("td", "jt", ji.url ? link(ji.url, ji.title || "(untitled)") : el("span", "nolink", ji.title || "(untitled)"), el("div", "tiny", ji.type === "HOURLY" ? "Hourly" : ji.type === "FIXED" ? "Fixed price" : "")),
+        cell(period, "nowrap"),
+        cell(x.total_hours > 0 ? Math.round(x.total_hours).toLocaleString() : null, "r nowrap"),
+        cell(x.rate?.amount > 0 ? money(x.rate.amount) + "/hr" : null, "r nowrap"),
+        cell(x.total_charge > 0 ? money(x.total_charge) : null, "r nowrap"),
+        cell(x.contractor_name, "nowrap"),
+        cell(fb?.score > 0 || fb?.comment ? frag(fb.score > 0 ? el("div", null, stars(fb.score)) : null, fb.comment ? comment(fb.comment) : null) : null, "fb"),
+        cell(fc?.score > 0 || fc?.comment ? frag(fc.score > 0 ? el("div", null, stars(fc.score)) : null, fc.comment ? comment(fc.comment) : null) : null, "fb"),
+      );
+    };
+
+    // Like Upwork: completed contracts and contracts in progress, in two tabs.
+    const groups = {
+      done: { label: "Completed jobs", list: h.filter((x) => x.status !== "ACTIVE") },
+      active: { label: "In progress", list: h.filter((x) => x.status === "ACTIVE") },
+    };
+    let shown = groups.done.list.length || !groups.active.list.length ? "done" : "active";
+    const tabs = el("div", "hist-tabs");
+    const holder = el("div");
+    const FIRST = 8;
+    // Sort (highest first; contracts without that number go last, newest first among ties). Remembered for all jobs.
+    const HIST_SORTS = { "": ["Newest", null], rate: ["Rate (highest)", (x) => x.rate?.amount], paid: ["Paid (highest)", (x) => x.total_charge], hours: ["Hours (most)", (x) => x.total_hours] };
+    let histSort = "";
+    try { histSort = localStorage.getItem("hist-sort") ?? ""; } catch {}
+    if (!HIST_SORTS[histSort]) histSort = "";
+    const sortSel = el("select");
+    for (const [v, [label]] of Object.entries(HIST_SORTS)) { const o = el("option", null, label); o.value = v; sortSel.append(o); }
+    sortSel.value = histSort;
+    sortSel.onchange = () => { histSort = sortSel.value; try { localStorage.setItem("hist-sort", histSort); } catch {} draw(); };
+    const sortBox = el("label", "sort hist-sort", "Sort", sortSel);
+    const draw = () => {
+      tabs.replaceChildren(...Object.entries(groups).map(([k, g]) => {
+        const b = el("button", "hist-tab" + (k === shown ? " on" : ""), `${g.label} (${g.list.length})`);
+        b.type = "button";
+        b.onclick = () => { shown = k; draw(); };
+        return b;
+      }), sortBox);
+      const key = HIST_SORTS[histSort][1];
+      const val = (x) => { const v = key?.(x); return v > 0 ? v : -1; };
+      const list = key ? groups[shown].list.slice().sort((a, b) => val(b) - val(a)) : groups[shown].list;
+      if (!list.length) return holder.replaceChildren(el("div", "muted small hist-empty", shown === "active" ? "No contracts in progress." : "No completed contracts yet."));
+      const table = el("table", "hist");
+      const th = (label, k) => el("th", "r" + (histSort === k ? " sorted" : ""), label + (histSort === k ? " ↓" : ""));
+      table.append(el("thead", null, el("tr", null,
+        el("th", null, "Job"), el("th", null, "Period"), th("Hours", "hours"), th("Rate", "rate"), th("Paid", "paid"),
+        el("th", null, "Freelancer"), el("th", null, "Client's review of freelancer"), el("th", null, "Freelancer → client"),
+      )));
+      const body = el("tbody");
+      table.append(body);
+      list.slice(0, FIRST).forEach((x) => body.append(row(x)));
+      holder.replaceChildren(el("div", "scroll", table));
+      if (list.length > FIRST) {
+        const more = el("button", "linkbtn", `Show all ${list.length}`);
+        more.onclick = () => { list.slice(FIRST).forEach((x) => body.append(row(x))); more.remove(); };
+        holder.append(more);
+      }
+    };
+    draw();
+    sec.append(tabs, holder);
+    return sec;
+  }
+
+  function detailsRow(j) {
+    const tr = el("tr", "details");
+    const td = el("td");
+    td.colSpan = COLS;
+    tr.append(td);
+
+    const fill = (p) => {
+      const match = matchSection(j); // sets the picked profile, which the stage bar uses
+      td.replaceChildren(frag(stageBar(j), match, el("div", "dp", jobOverview(j, p), clientCard(p)),
+        docsBar(j, "job"), estimateLine(j), historySection(p))); // the job's files (every Claude feature reads them), then the estimate
+    };
+    if (details.has(j.id)) fill(details.get(j.id));
+    else {
+      td.append(el("div", "muted small", "Loading details…"));
+      fetch(`/api/jobs/${j.id}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (!d.project) throw new Error(d.error || "No data");
+          details.set(j.id, d.project);
+          fill(d.project);
+        })
+        .catch((e) => td.replaceChildren(el("div", "err-text small", `Couldn't load details: ${e.message}`)));
+    }
+    tr.onclick = (e) => e.stopPropagation();
+    return tr;
+  }
+
+  // ---------- list ----------
+
+  // ---------- tabs ----------
+
+  const TAB_HINTS = {
+    all: "Bold with a dot = not opened yet · ☆ saves a job",
+    best: "Jobs any profile scored 3+ of 5 · filled automatically",
+    saved: "Jobs you saved with ☆ · click ★ to remove",
+    applied: "Click Viewed when Upwork shows the client opened your proposal",
+    interviews: "Paste the client's message, add your guide, get a reply",
+  };
+  // Table filters, separate for each tab: the search box, Sort and "Only unopened" (on All jobs, Best matched and Saved).
+  // Sort and Only unopened are kept after a reload; the search box is kept while you switch tabs.
+  // searchText / unseenOnly / sortBy always hold the current tab's values (see useTabFilters).
+  const UNSEEN_TABS = ["all", "best", "saved"];
+  const tabFilters = {}; // tab -> { q, unseen, sort }
+  const filtersOf = (t) => {
+    if (tabFilters[t]) return tabFilters[t];
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem("filters:" + t) ?? "null"); } catch {}
+    return (tabFilters[t] = { q: "", unseen: !!saved?.unseen, sort: typeof saved?.sort === "string" ? saved.sort : "" });
+  };
+  const saveFilters = () => { try { const f = filtersOf(tab); localStorage.setItem("filters:" + tab, JSON.stringify({ unseen: f.unseen, sort: f.sort })); } catch {} };
+  let searchText = "";
+  let unseenOnly = false;
+  const searchInput = document.getElementById("search");
+  document.getElementById("search-box").prepend(icon("search"));
+  let searchTimer = null;
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { searchText = filtersOf(tab).q = searchInput.value.trim(); load(); }, 250);
+  });
+  document.getElementById("unseen-on").onchange = (e) => {
+    unseenOnly = filtersOf(tab).unseen = e.target.checked;
+    saveFilters();
+    load();
+  };
+  // Applied tab: all, or only active / archived / viewed / interview applications. Kept after a reload.
+  let archivedFilter = "";
+  try { archivedFilter = localStorage.getItem("applied-show") ?? ""; } catch {}
+  archivedFilter = { 0: "active", 1: "archived" }[archivedFilter] ?? archivedFilter; // older saved values
+  const archivedSel = document.getElementById("archived");
+  if (![...archivedSel.options].some((o) => o.value === archivedFilter)) archivedFilter = "";
+  archivedSel.value = archivedFilter;
+  archivedSel.onchange = () => {
+    archivedFilter = archivedSel.value;
+    try { localStorage.setItem("applied-show", archivedFilter); } catch {}
+    load();
+  };
+  const filtering = () => !!searchText || (unseenOnly && UNSEEN_TABS.includes(tab)) || (tab === "applied" && !!archivedFilter);
+  // Sort: "" = the tab's own order (newest first).
+  let sortBy = "";
+  const sortSel = document.getElementById("sort");
+  sortSel.onchange = () => {
+    sortBy = filtersOf(tab).sort = sortSel.value;
+    saveFilters();
+    load();
+  };
+
+  // Puts the current tab's filters into the toolbar.
+  function useTabFilters() {
+    clearTimeout(searchTimer);
+    const f = filtersOf(tab);
+    if (![...sortSel.options].some((o) => o.value === f.sort)) f.sort = "";
+    searchText = searchInput.value = f.q;
+    unseenOnly = document.getElementById("unseen-on").checked = f.unseen;
+    sortBy = sortSel.value = f.sort;
+  }
+  useTabFilters();
+
+  function switchTab(t) {
+    tab = t;
+    useTabFilters();
+    const q = new URLSearchParams();
+    if (feedId) q.set("feed", feedId);
+    if (t !== "all") q.set("tab", t);
+    if (t === "interviews" && chatJob) q.set("job", chatJob);
+    history.replaceState(null, "", "?" + q.toString());
+    lastKey = null;
+    chatShown = null;
+    chats.clear(); // re-fetch conversations when coming back
+    selected.clear(); lastPicked = null;
+    rows.replaceChildren(el("tr", null, Object.assign(el("td", "empty", "Loading…"), { colSpan: 10 })));
+    renderTabs();
+    load();
+  }
+  function renderTabs(counts) {
+    for (const a of document.querySelectorAll("#tabs a")) {
+      a.classList.toggle("active", a.dataset.tab === tab);
+      if (counts) {
+        const n = document.getElementById("n-" + a.dataset.tab);
+        const isNew = a.dataset.tab === "all" || a.dataset.tab === "best"; // these two count new (not opened) jobs
+        n.textContent = isNew ? (counts[a.dataset.tab] ? `${counts[a.dataset.tab]} new` : "") : (counts[a.dataset.tab] ?? "");
+      }
+      a.onclick = (e) => { e.preventDefault(); if (a.dataset.tab !== tab) switchTab(a.dataset.tab); };
+    }
+    renderActions();
+    document.getElementById("toolbar").hidden = tab === "interviews";
+    document.getElementById("unseen-switch").hidden = !UNSEEN_TABS.includes(tab);
+    document.getElementById("archived-box").hidden = tab !== "applied";
+    document.getElementById("table-card").hidden = tab === "interviews";
+    document.getElementById("inbox").hidden = tab !== "interviews";
+  }
+
+  // Opening a job marks it as seen (saved, so it stays seen after reload).
+  function markSeen(j, tr) {
+    if (j.seen_at) return;
+    j.seen_at = new Date().toISOString();
+    tr.classList.remove("unseen");
+    tr.querySelector(".udot")?.remove();
+    fetch(`/api/jobs/${j.id}/seen`, { method: "POST" }).catch(() => {});
+  }
+
+  let lastKey = null;
+  function render(data) {
+    const { total, jobs, feed, counts } = data;
+    profiles = data.profiles ?? [];
+    scoring = data.scoring ?? null;
+    currentJobs = jobs;
+    unseenCount = counts?.unseen ?? 0;
+    renderScoring();
+    renderTabs(counts);
+    status.textContent = `${total} jobs collected` + (counts?.unseen ? ` · ${counts.unseen} not opened` : "") + ` · updated ${new Date().toLocaleTimeString()}`;
+    // Only redraw when the list, its stages or its profile matches changed, so open panels keep their state.
+    const key = JSON.stringify([
+      tab, searchText, unseenOnly, sortBy, archivedFilter, profiles.map((p) => [p.id, p.name, p.avatar.length, p.scorable, p.message_prompts.length]), scoring?.enabled,
+      jobs.map((j) => [j.id, j.feed, j.score_error, j.applied_at, j.applied_profile_id, j.viewed_at, j.interview_at, j.declined_at, j.declined_reason, j.last_message_at, j.has_draft, j.proposal_n, j.est_at, j.saved_at, j.bid_at, j.ask_n, j.calls,
+        j.matches.map((m) => [m.score, m.best, m.misses.length, m.unknown.length, m.tz])]),
+    ]);
+    if (key === lastKey) return;
+    lastKey = key;
+    if (feedId) {
+      document.getElementById("filter").hidden = false;
+      document.getElementById("filter-name").textContent = feed ? `Feed: ${feed.name}` : "Feed removed";
+    }
+    if (tab === "interviews") return renderInbox(jobs);
+    document.getElementById("shown").textContent = filtering() ? `${jobs.length}${tab === "all" && jobs.length >= 200 ? "+" : ""} shown` : "";
+    renderHead();
+    rows.replaceChildren();
+    if (!jobs.length) {
+      let td;
+      const which = { active: "active applications", archived: "archived applications", viewed: "viewed applications", interview: "applications with an interview" }[archivedFilter];
+      if (filtering() && tab === "applied" && which)
+        td = el("td", "empty", searchText ? `No ${which} match “${searchText}”.` : `No ${which}. Pick “All applications” to see the rest.`);
+      else if (filtering()) td = el("td", "empty", searchText ? `No jobs match “${searchText}”${unseenOnly && UNSEEN_TABS.includes(tab) ? " among unopened jobs" : ""}.` : "No unopened jobs here. Turn off “Only unopened” to see all.");
+      else if (tab === "applied") td = el("td", "empty", "No applications yet. Open a job and click “Mark as applied” after you send the proposal on Upwork.");
+      else if (tab === "saved") td = el("td", "empty", "No saved jobs yet. Click ☆ on a job in All jobs to save it here.");
+      else if (tab === "best") td = el("td", "empty", "No best matches yet. Jobs that any profile scores 3, 4 or 5 appear here automatically.");
+      else {
+        const a = el("a", null, "Add a Vollna filter");
+        a.href = "/feeds";
+        a.style.color = "var(--accent)";
+        td = el("td", "empty", "No jobs yet. ", a, " and they appear here as soon as it's checked.");
+      }
+      td.colSpan = COLS;
+      rows.append(el("tr", null, td));
+      return;
+    }
+    for (const [i, j] of jobs.entries()) {
+      const tr = jobRow(j, i);
+      let det = open.has(j.id) ? detailsRow(j) : null;
+      tr.onclick = () => {
+        if (open.has(j.id)) {
+          open.delete(j.id);
+          tr.classList.remove("open");
+          det?.remove();
+          det = null;
+        } else {
+          open.add(j.id);
+          tr.classList.add("open");
+          markSeen(j, tr);
+          det = detailsRow(j);
+          tr.after(det);
+        }
+      };
+      rows.append(tr);
+      if (det) rows.append(det);
+    }
+    syncSelection(); // drop selected jobs that left the list, update the select-all box
+  }
+
+  // ---------- interviews: conversations list + chat ----------
+
+  const chats = new Map();     // job id -> { messages, draft }
+  const compose = new Map();   // job id -> { msg, role, guide, promptId } (kept while you switch chats)
+  const replying = new Set();  // job ids with a reply being written
+  const chatErr = new Map();   // job id -> last error
+  const msgEdits = new Map();  // message id -> text being edited (not saved yet)
+  const chatDocs = new Map();  // job id -> { docs, uploading: [names], error } (all files attached to the job)
+  const fileSize = (n) => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+  // Files bars: "job" = the job's files (every Claude feature of the job reads them); any other = one prompt box's own files.
+  const PLACE_NAME = { proposal: "the proposal writer", milestones: "the milestone split", reply: "the reply writer", ask_iv: "this chat", ask_job: "this chat" };
+
+  const docJobs = new Map(); // job id -> job, for redrawing every bar
+  const docsState = (j) => {
+    docJobs.set(j.id, j);
+    let st = chatDocs.get(j.id);
+    if (!st) {
+      st = { docs: null, uploading: [], errors: {} }; // uploading: [{ name, scope }]; errors: scope -> message ("*" = every bar)
+      chatDocs.set(j.id, st);
+      api(`/api/jobs/${j.id}/docs`).then((d) => { st.docs = d.docs; }).catch((e) => { st.docs = []; st.errors["*"] = e.message; }).finally(() => redrawDocs(j));
+    }
+    return st;
+  };
+  // Every files bar of the job shows the change (the prompt boxes count the job files too).
+  const redrawDocs = (j) => document.querySelectorAll(`.chat-docs[data-job="${j.id}"]`).forEach((b) => b.replaceWith(docsBar(j, b.dataset.scope)));
+
+  // Uploads files (from Attach, paste or drop). scope: "job" (every feature reads them) or the prompt box's feature (only it does).
+  async function uploadDocs(j, scope, files) {
+    const st = docsState(j);
+    if (!files.length) return;
+    const items = files.map((f) => ({ name: f.name || "pasted file", scope }));
+    st.errors[scope] = ""; st.uploading.push(...items); redrawDocs(j);
+    const errors = [];
+    for (const [i, f] of files.entries()) { // one at a time, so the per-job limits are checked in order
+      // A pasted screenshot comes as "image.png": give it a clearer name.
+      const name = f.name && f.name !== "image.png" ? f.name : `pasted-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`;
+      try {
+        const r = await fetch(`/api/jobs/${j.id}/docs?name=${encodeURIComponent(name)}&scope=${scope}`, { method: "POST", body: f });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `Upload failed (${r.status})`);
+        st.docs = [...(st.docs ?? []), d.doc];
+      } catch (e) { errors.push(e.message); }
+      st.uploading.splice(st.uploading.indexOf(items[i]), 1);
+      redrawDocs(j);
+    }
+    st.errors[scope] = errors.join(" ");
+    redrawDocs(j);
+  }
+
+  // Paste (Ctrl+V) or drop files onto an element to attach them there. Text pastes as usual.
+  function fileDrop(target, j, scope) {
+    target.addEventListener("paste", (e) => {
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      e.preventDefault(); e.stopPropagation();
+      uploadDocs(j, scope, files);
+    });
+    target.addEventListener("dragover", (e) => {
+      if (![...(e.dataTransfer?.types ?? [])].includes("Files")) return;
+      e.preventDefault(); e.stopPropagation(); target.classList.add("drop-on");
+    });
+    target.addEventListener("dragleave", (e) => { if (!target.contains(e.relatedTarget)) target.classList.remove("drop-on"); });
+    target.addEventListener("drop", (e) => {
+      target.classList.remove("drop-on");
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (!files.length) return;
+      e.preventDefault(); e.stopPropagation();
+      uploadDocs(j, scope, files);
+    });
+  }
+
+  // A files bar. scope "job": the job's files, which every Claude feature of the job reads.
+  // Any other scope: one prompt box's own files, read only there (it also notes how many job files Claude reads with them).
+  // Attach, paste or drop to add; × removes.
+  function docsBar(j, scope) {
+    const st = docsState(j);
+    const isJob = scope === "job";
+    const attach = el("button", "btn sm", icon("clip"), "Attach");
+    attach.title = (isJob ? "Attach files for the whole job: every Claude feature reads them." : `Attach files only ${PLACE_NAME[scope]} reads.`) +
+      "\nAny format: PDF, Word, Excel, PowerPoint, images, text, code, zip… You can also paste (Ctrl+V) or drop them here.";
+    attach.type = "button";
+    attach.onclick = () => {
+      const input = el("input");
+      input.type = "file"; input.multiple = true;
+      input.onchange = () => uploadDocs(j, scope, [...input.files]);
+      input.click();
+    };
+    attach.disabled = st.docs == null;
+
+    const mine = (st.docs ?? []).filter((d) => d.scope === scope);
+    const chips = mine.map((d) => {
+      const icon_ = d.kind === "image" ? "🖼" : d.kind === "file" ? "📎" : "📄";
+      const open = el("a", "doc-name", `${icon_} ${d.name}`);
+      open.href = `/api/docs/${d.id}`; open.target = "_blank"; open.rel = "noopener";
+      open.title = `Open ${d.name} · ${fileSize(d.size)} · attached ${ago(d.created_at)}` + (d.kind === "file" ? "\nClaude opens this one in its code sandbox." : "");
+      const x = el("button", "doc-x", "×");
+      x.type = "button"; x.title = "Remove this file";
+      x.onclick = async () => {
+        if (!confirm(`Remove "${d.name}"? Claude won't see it anymore.`)) return;
+        try { await api(`/api/docs/${d.id}`, "DELETE"); st.docs = st.docs.filter((o) => o.id !== d.id); } catch (e) { st.errors[scope] = e.message; }
+        redrawDocs(j);
+      };
+      return el("span", "doc-chip", open, el("span", "muted", fileSize(d.size)), x);
+    });
+    const busy = st.uploading.filter((u) => u.scope === scope).map((u) => el("span", "doc-chip busy", `Uploading ${u.name}…`));
+    const n = mine.length;
+    const jobDocs = isJob ? [] : (st.docs ?? []).filter((d) => d.scope === "job");
+    let note;
+    if (st.docs == null) note = el("span", "muted small", "Loading…");
+    else if (isJob) note = el("span", "muted small", n ? "Every Claude feature for this job reads these"
+      : "Attach, paste or drop files for the whole job (the client's brief, specs, screenshots…): every Claude feature reads them");
+    else {
+      note = el("span", "muted small", n ? `Only ${PLACE_NAME[scope]} reads ${n === 1 ? "this" : "these"}` : `Paste, drop or attach files only ${PLACE_NAME[scope]} reads`);
+      if (jobDocs.length) {
+        const more = el("span", "job-docs-n", ` + ${jobDocs.length} job file${jobDocs.length > 1 ? "s" : ""}`);
+        more.title = `Claude also reads the job files:\n${jobDocs.map((d) => `· ${d.name}`).join("\n")}`;
+        note.append(more);
+      }
+    }
+    const err = st.errors[scope] || st.errors["*"];
+    const bar = el("div", "chat-docs" + (isJob ? " job-docs" : ""),
+      el("span", "docs-lbl", isJob ? "Job files" : "Files"), ...chips, ...busy, note, el("span", "grow"), attach,
+      err ? el("div", "err-text small docs-err", err) : null);
+    bar.dataset.job = j.id;
+    bar.dataset.scope = scope;
+    fileDrop(bar, j, scope);
+    return bar;
+  }
+
+  // Files Claude made: chips to open or download them.
+  function outFiles(files) {
+    if (!files?.length) return null;
+    return el("div", "out-files", ...files.map((f) => {
+      const a = el("a", "out-file", icon("download"), f.name, el("span", "muted", fileSize(f.size)));
+      a.href = `/api/outfiles/${f.id}?download=1`;
+      a.title = `Download ${f.name} (made by Claude ${ago(f.created_at)})`;
+      return a;
+    }));
+  }
+  let chatShown = null;        // job id whose chat is on screen
+
+  const comp = (id) => { if (!compose.has(id)) compose.set(id, { msg: "", role: "client", guide: "", promptId: null }); return compose.get(id); };
+  const lastLine = (j) => {
+    if (!j.last_message) return { who: "", text: "No messages yet: paste the client's message" };
+    const i = j.last_message.indexOf(":");
+    const role = j.last_message.slice(0, i);
+    return { who: role === "client" ? "Client: " : "You: ", text: j.last_message.slice(i + 1).replace(/\s+/g, " "), role };
+  };
+
+  function renderInbox(jobs) {
+    const list = document.getElementById("threads");
+    const chat = document.getElementById("chat");
+    list.replaceChildren();
+    if (!jobs.length) {
+      list.append(el("div", "empty small", "No interviews yet."));
+      chat.replaceChildren(el("div", "empty", "When a client messages you, open the job (All jobs or Applied) and click “Client messaged me →”. ",
+        "It moves here, where you paste their message and get a reply written."));
+      chatShown = null;
+      return;
+    }
+    if (!jobs.some((j) => j.id === chatJob)) chatJob = jobs[0].id;
+    // Count at the top: how many of these interviews ended declined.
+    const dec = jobs.filter((j) => j.declined_at).length;
+    const sum = el("div", "threads-sum", `${jobs.length} interview${jobs.length === 1 ? "" : "s"}`, el("span", null, " · "),
+      el("span", dec ? "dec-n" : null, `${dec} declined`));
+    sum.title = dec ? jobs.filter((j) => j.declined_at).map((j) => `${j.title}: ${j.declined_reason ?? "no reason given"}`).join("\n") : "None of these interviews is declined";
+    list.append(sum);
+    for (const j of jobs) {
+      const p = profiles.find((x) => x.id === j.applied_profile_id);
+      const ll = lastLine(j);
+      const row = el("div", "thread" + (j.id === chatJob ? " sel" : "") + (j.declined_at ? " declined" : ""));
+      const when = j.last_message_at ?? j.interview_at;
+      row.append(
+        p ? avatar(p, 30) : el("div"),
+        el("div", "tb",
+          el("div", "tt", j.declined_at ? stageTag(j) : null, j.title),
+          el("div", "tl", j.has_draft ? el("span", "need", "Draft ready · ") : ll.role === "client" ? el("span", "need", "Reply needed · ") : null, ll.who, ll.text)),
+        el("div", "tm", ago(when)),
+      );
+      row.onclick = () => {
+        chatJob = j.id;
+        history.replaceState(null, "", `?tab=interviews&job=${j.id}` + (feedId ? `&feed=${feedId}` : ""));
+        for (const r of list.children) r.classList.toggle("sel", r === row);
+        renderChat(j);
+      };
+      list.append(row);
+    }
+    // Only redraw the chat when another job is selected, so text you're typing is never lost.
+    if (chatShown !== chatJob) renderChat(jobs.find((j) => j.id === chatJob));
+  }
+
+  async function reloadChat(j) {
+    chats.set(j.id, await api(`/api/jobs/${j.id}/messages`));
+  }
+
+  function renderChat(j) {
+    const box = document.getElementById("chat");
+    chatShown = j.id;
+    box.replaceChildren();
+    const rerender = () => { if (chatShown === j.id) renderChat(j); };
+    const p = profiles.find((x) => x.id === j.applied_profile_id);
+
+    // Header: job, profile, links
+    const jobBtn = el("button", "btn sm", "Job post");
+    // Ask Claude while you talk with the client (its own chat; it sees this conversation).
+    const askBtn = el("button", "btn sm" + (j.ask_iv_n ? " ask-on" : ""), icon("ask"), "Ask Claude");
+    askBtn.title = j.ask_iv_n ? "Ask Claude (continue the chat)" : "Ask Claude about this conversation";
+    askBtn.onclick = () => openAsk(j, "interview", () => {
+      askBtn.classList.toggle("ask-on", !!j.ask_iv_n);
+      askBtn.title = j.ask_iv_n ? "Ask Claude (continue the chat)" : "Ask Claude about this conversation";
+    });
+    const head = el("div", "chat-head",
+      el("div", "ct", j.title),
+      p ? el("span", "who-cell small", avatar(p, 22), p.name) : null,
+      flag(j.country_code, j.client?.country),
+      declinedButton(j, rerender),
+      askBtn,
+      jobBtn,
+      link(j.url, frag("Open on Upwork", icon("external")), "open-link"),
+    );
+    const jobBox = el("div", "chat-job");
+    jobBox.hidden = true;
+    jobBtn.onclick = () => {
+      jobBox.hidden = !jobBox.hidden;
+      if (!jobBox.hidden && !jobBox.childElementCount) {
+        const fill = (proj) => jobBox.replaceChildren(jobOverview(j, proj));
+        if (details.has(j.id)) fill(details.get(j.id));
+        else { jobBox.append(el("div", "muted small", "Loading…")); api(`/api/jobs/${j.id}`).then((d) => { details.set(j.id, d.project); fill(d.project); }).catch((e) => jobBox.replaceChildren(el("div", "err-text small", e.message))); }
+      }
+    };
+    box.append(head, jobBox, docsBar(j, "job")); // the job's files: every Claude feature reads them
+
+    if (!chats.has(j.id)) {
+      box.append(el("div", "empty", "Loading conversation…"));
+      reloadChat(j).catch((e) => chatErr.set(j.id, e.message)).finally(rerender);
+      return;
+    }
+    const { messages, draft } = chats.get(j.id);
+
+    // Conversation
+    const msgs = el("div", "msgs");
+    if (!messages.length) msgs.append(el("div", "muted small", "No messages yet. Paste the client's first message below."));
+    for (const m of messages) {
+      // Editing this message: a text box in the bubble, kept while the chat redraws.
+      if (msgEdits.has(m.id)) {
+        const ta = el("textarea", "msg-edit");
+        ta.value = msgEdits.get(m.id);
+        ta.oninput = () => { msgEdits.set(m.id, ta.value); save.disabled = !ta.value.trim(); };
+        autosize(ta);
+        const save = el("button", "btn primary sm", "Save");
+        const cancel = el("button", "btn sm", "Cancel");
+        cancel.onclick = () => { msgEdits.delete(m.id); rerender(); };
+        save.onclick = async () => {
+          save.disabled = true;
+          try {
+            await api(`/api/messages/${m.id}`, "PATCH", { text: ta.value });
+            msgEdits.delete(m.id); chatErr.delete(j.id);
+            await reloadChat(j);
+          } catch (e) { chatErr.set(j.id, e.message); }
+          rerender(); lastKey = null; load();
+        };
+        ta.onkeydown = (e) => {
+          if (e.key === "Escape") { e.preventDefault(); cancel.click(); }
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ta.value.trim()) { e.preventDefault(); save.click(); }
+        };
+        msgs.append(el("div", "msg editing " + m.role, ta,
+          el("div", "edit-foot", el("span", "muted small", "Ctrl+Enter to save · Esc to cancel"), el("span", "grow"), cancel, save)));
+        requestAnimationFrame(() => { if (document.activeElement?.tagName !== "TEXTAREA") ta.focus(); });
+        continue;
+      }
+      const b = el("div", "msg " + m.role, m.text);
+      const meta = el("div", "meta", `${m.role === "client" ? "Client" : "You"} · ${ago(m.created_at)}`);
+      const copy = el("button", null, "Copy");
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(m.text); copy.textContent = "Copied ✓"; } catch {} setTimeout(() => (copy.textContent = "Copy"), 1200); };
+      const del = el("button", null, "Delete");
+      del.onclick = async () => {
+        if (!confirm("Delete this message from the conversation?")) return;
+        await api(`/api/messages/${m.id}`, "DELETE").catch((e) => alert(e.message));
+        await reloadChat(j); rerender(); lastKey = null; load();
+      };
+      const edit = el("button", null, "Edit");
+      edit.onclick = () => { msgEdits.set(m.id, m.text); rerender(); };
+      meta.append(copy, edit, del);
+      b.append(...[outFiles(m.files), meta].filter(Boolean)); // files Claude made with this reply
+      msgs.append(b);
+    }
+    box.append(msgs);
+    // Stay on a message being edited; otherwise show the newest.
+    requestAnimationFrame(() => {
+      const ed = msgs.querySelector(".msg.editing");
+      if (ed) ed.scrollIntoView({ block: "nearest" }); else msgs.scrollTop = msgs.scrollHeight;
+    });
+
+    if (chatErr.has(j.id)) box.append(Object.assign(el("div", "note err", chatErr.get(j.id)), { style: "margin: 12px 16px 0" }));
+
+    // Draft reply from Claude: edit, copy, mark as sent
+    const c = comp(j.id);
+    if (replying.has(j.id)) {
+      box.append(el("div", "draft", el("div", "muted", "Claude is writing your reply…")));
+    } else if (draft) {
+      const ta = el("textarea");
+      ta.value = c.draftEdit ?? draft.text;
+      autosize(ta);
+      ta.oninput = () => { c.draftEdit = ta.value; };
+      const copy = el("button", "btn sm", "Copy");
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(ta.value); copy.textContent = "Copied ✓"; } catch { ta.select(); copy.textContent = "Press Ctrl+C"; }
+        setTimeout(() => (copy.textContent = "Copy"), 1500);
+      };
+      const sent = el("button", "btn primary sm", "Mark as sent");
+      sent.onclick = async () => {
+        sent.disabled = true;
+        try {
+          await api(`/api/messages/${draft.id}`, "PATCH", { text: ta.value, sent: true });
+          delete c.draftEdit; c.guide = "";
+          await reloadChat(j); rerender(); lastKey = null; load();
+        } catch (e) { alert(e.message); sent.disabled = false; }
+      };
+      const discard = el("button", "btn sm danger", "Discard");
+      discard.onclick = async () => {
+        await api(`/api/messages/${draft.id}`, "DELETE").catch(() => {});
+        delete c.draftEdit;
+        await reloadChat(j); rerender(); lastKey = null; load();
+      };
+      box.append(el("div", "draft",
+        el("h4", null, "Draft reply" + (draft.guide ? " · from your guide" : "")),
+        ta,
+        outFiles(draft.files), // files Claude made to send with it
+        el("div", "pf", el("span", "muted small", `Written ${ago(draft.created_at)} · edit freely, then copy it into Upwork` + (draft.files?.length ? " (attach the files there too)" : "")), el("span", "grow"), discard, copy, sent),
+      ));
+    }
+
+    // Composer: the client's new message (or one you sent yourself) + your guide for the reply
+    const msgTa = el("textarea");
+    msgTa.placeholder = c.role === "client" ? "Paste the client's new message from Upwork…" : "Paste a message you sent on Upwork yourself…";
+    msgTa.value = c.msg;
+    msgTa.oninput = () => { c.msg = msgTa.value; upd(); };
+    const seg = el("div", "seg");
+    for (const [r, label] of [["client", "Client"], ["me", "Me"]]) {
+      const b = el("button", c.role === r ? "on" : "", label);
+      b.onclick = () => { c.role = r; rerender(); };
+      seg.append(b);
+    }
+    const guideTa = el("textarea");
+    guideTa.placeholder = "What should the reply say? e.g. “Yes I can start Monday. Ask for a quick call. Rate $60/hr.” or “…and attach a one-page PDF plan”\nLeave empty to let Claude answer naturally. Paste or drop files here to attach them.";
+    guideTa.value = c.guide;
+    guideTa.oninput = () => { c.guide = guideTa.value; };
+
+    const prompts = p?.message_prompts ?? [];
+    const sel = el("select");
+    sel.append(Object.assign(el("option", null, "No message prompt"), { value: "" }));
+    for (const pr of prompts) { const o = el("option", null, pr.title); o.value = pr.id; sel.append(o); }
+    sel.value = c.promptId ?? (prompts[0]?.id ?? "");
+    sel.onchange = () => { c.promptId = sel.value; };
+
+    const add = el("button", "btn sm", "Add to chat only");
+    const write = el("button", "btn primary sm", draft ? "Rewrite reply" : "Write reply");
+    const hasClientMsg = messages.some((m) => m.role === "client");
+
+    const addMsg = async () => {
+      if (!c.msg.trim()) return;
+      await api(`/api/jobs/${j.id}/messages`, "POST", { role: c.role, text: c.msg });
+      c.msg = "";
+    };
+    add.onclick = async () => {
+      add.disabled = true;
+      try { await addMsg(); chatErr.delete(j.id); await reloadChat(j); }
+      catch (e) { chatErr.set(j.id, e.message); }
+      rerender(); lastKey = null; load();
+    };
+    write.onclick = async () => {
+      if (c.draftEdit != null && draft && !confirm("Rewriting replaces your edited draft. Continue?")) return;
+      chatErr.delete(j.id);
+      replying.add(j.id); rerender();
+      try {
+        await addMsg();
+        await api(`/api/jobs/${j.id}/reply`, "POST", { guide: c.guide, promptId: c.promptId ?? sel.value, web: webOn("reply") });
+        delete c.draftEdit;
+      } catch (e) { chatErr.set(j.id, e.message); }
+      replying.delete(j.id);
+      await reloadChat(j).catch(() => {});
+      rerender(); lastKey = null; load();
+    };
+    const upd = () => {
+      add.disabled = !c.msg.trim();
+      const willHaveClient = hasClientMsg || (c.role === "client" && c.msg.trim());
+      write.disabled = replying.has(j.id) || !scoring?.hasKey || !willHaveClient || (c.role === "me" && !!c.msg.trim());
+      write.title = !scoring?.hasKey ? "Add ANTHROPIC_API_KEY to .env and restart."
+        : !willHaveClient ? "Paste the client's message first"
+        : c.role === "me" && c.msg.trim() ? "Add your own message to the chat first" : "";
+    };
+
+    const left = el("div", null, el("div", "lblrow", el("label", null, "New message"), seg), msgTa);
+    const right = el("div", null, el("div", "lblrow", el("label", null, "Your guide for the reply")), guideTa);
+    const foot = el("div", "compose-foot",
+      el("span", "muted small", p ? `Replying as ${p.name}` : "Pick the profile you applied with (open the job on the Applied tab)"),
+      el("span", "grow"), webToggle("reply", "Let Claude search the web while writing the reply (e.g. the client's company, a tool they mention). Slower and costs a little more."), sel, add, write);
+    if (!prompts.length && p) {
+      const a = el("a", null, "add a message prompt");
+      a.href = `/profiles?id=${p.id}&tab=writing`;
+      a.style.color = "var(--accent)";
+      foot.append(el("div", "muted small", "Tip: ", a, " to set the tone of your replies."));
+      foot.lastChild.style.flexBasis = "100%";
+    }
+    // Files only the reply writer reads (what the client sent, your notes…): paste or drop them anywhere in the composer.
+    const composeBox = el("div", "compose", left, right, docsBar(j, "reply"), foot);
+    fileDrop(composeBox, j, "reply");
+    box.append(composeBox);
+    upd();
+  }
+  window.addEventListener("beforeunload", (e) => {
+    if (msgEdits.size) e.preventDefault();
+    for (const c of compose.values()) if (c.msg.trim() || c.guide.trim() || c.draftEdit != null) e.preventDefault();
+  });
+
+  // Refresh every 30 s, or every 5 s while jobs are being scored.
+  let timer = null;
+  let loadSeq = 0; // only the newest request is drawn (typing in the filter sends several)
+  async function load() {
+    clearTimeout(timer);
+    const seq = ++loadSeq;
+    try {
+      const q = new URLSearchParams({ tab });
+      if (feedId) q.set("feed", feedId);
+      if (searchText) q.set("q", searchText);
+      if (sortBy) q.set("sort", sortBy);
+      if (tab === "applied" && archivedFilter) q.set("show", archivedFilter);
+      if (unseenOnly && UNSEEN_TABS.includes(tab)) { q.set("unseen", "1"); if (open.size) q.set("keep", [...open].join(",")); }
+      const r = await fetch("/api/jobs?" + q);
+      const data = await r.json();
+      if (seq !== loadSeq) return;
+      render(data);
+    } catch {
+      if (seq !== loadSeq) return;
+      status.textContent = "Can't reach the app. Is npm start running?";
+    }
+    timer = setTimeout(load, scoring?.enabled && scoring?.pending && !scoring?.lastError ? 5_000 : 30_000);
+  }
+
+  renderTabs();
+  renderHead();
+  load();
+</script>
+</body>
+</html>

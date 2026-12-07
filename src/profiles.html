@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profiles</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/ui.js" defer></script>
+<style>
+  :root { --warn: #b07800; --warn-soft: #fdf3dc; }
+  @media (prefers-color-scheme: dark) { :root { --warn: #f0b356; --warn-soft: #3a2a10; } }
+
+  .layout { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  /* profile list */
+  .plist { position: sticky; top: 60px; }
+  .plist .p { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 14px; cursor: pointer; }
+  .plist .p:hover { background: var(--panel-2); }
+  .plist .p.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .plist .p .n { font-weight: 600; overflow-wrap: anywhere; }
+  .plist .p .t { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plist .p .meter { margin-top: 6px; }
+  .plist .new { display: flex; gap: 6px; padding: 10px 14px; }
+  @media (max-width: 860px) { .plist { position: static; } }
+
+  .meter { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .meter .track { flex: 1; height: 5px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+  .meter .fill { height: 100%; background: var(--accent); border-radius: 99px; }
+
+  /* profile header */
+  .phead { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 0; margin-bottom: 16px; }
+  .ptop { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .ptop .who { flex: 1; min-width: 0; }
+  .ptop h2 { font-size: 19px; margin: 0; overflow-wrap: anywhere; }
+  .ptop .ttl { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .ptop .rename { display: flex; gap: 6px; max-width: 420px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; align-items: center; }
+  .checks .meter { width: 150px; margin-right: 6px; }
+  .chip { font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.on { color: var(--text); }
+  .chip .ic { font-size: 11px; color: var(--muted); }
+  .chip.on .ic { color: var(--accent); }
+
+  .tabs { display: flex; gap: 2px; flex-wrap: wrap; margin: 12px -16px 0; padding: 0 12px; border-top: 1px solid var(--line); }
+  .tabs button { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px 9px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .tabs .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+
+  /* section cards */
+  .sc { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; margin-bottom: 14px; scroll-margin-top: 70px; transition: box-shadow .3s; }
+  .sc.flash { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 4px var(--accent); }
+  .sc.drop { border-color: var(--accent); border-style: dashed; background: var(--accent-soft); }
+  .sh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sh h3 { font-size: 15px; margin: 0; flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sh .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .hint { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+
+  .emptybox { border: 1.5px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted); font-size: 13px; }
+  .emptybox .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+
+  .lead { font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .preview { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+  .preview.clamp { max-height: 10.9em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+  .linkbtn { font: inherit; font-size: 12px; color: var(--accent); background: none; border: 0; padding: 0; margin-top: 6px; cursor: pointer; }
+  .linkbtn:hover { text-decoration: underline; }
+
+  /* forms */
+  label.f { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 4px; }
+  label.f:first-child { margin-top: 0; }
+  textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; resize: vertical; line-height: 1.55; min-height: 120px; }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .form { background: var(--panel-2); border-radius: 10px; padding: 12px; }
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .bar .grow { flex: 1; }
+  .bar .count, .bar .state { font-size: 12px; color: var(--muted); }
+  .bar .state.dirty { color: var(--warn); }
+  .keys { font-size: 11px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* avatars */
+  .av { flex: none; display: grid; place-items: center; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 600; letter-spacing: .02em; user-select: none; background: var(--muted); }
+  .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .plist .p { display: flex; gap: 10px; align-items: flex-start; }
+  .plist .p .pi { flex: 1; min-width: 0; }
+  .avwrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .avwrap .linkbtn { margin: 0; font-size: 11px; }
+
+  /* qualifications */
+  .qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
+  .qgrid label.f { margin-top: 0; }
+  select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 100%; }
+  select:focus { outline: none; border-color: var(--accent); }
+  .qview { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .qv { background: var(--panel-2); border-radius: 8px; padding: 7px 10px; }
+  .qv .k { font-size: 11px; color: var(--muted); }
+  .qv .v { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+  .qv.unset .v { color: var(--muted); font-weight: 400; font-style: italic; }
+
+  /* portfolio grid */
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .pgrid .form { grid-column: 1 / -1; }
+  .pc { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; min-width: 0; }
+  .pc .pt { font-weight: 600; overflow-wrap: anywhere; }
+  .pc .pl { font-size: 12px; color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+  .pc .pl:hover { text-decoration: underline; }
+  .pc .pl::after { content: " ↗"; }
+  .pc .pd { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pc .pd.clamp, .pr .pd.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pc .pf { display: flex; gap: 6px; margin-top: auto; padding-top: 10px; }
+
+  /* prompt rows */
+  .plist2 { display: flex; flex-direction: column; gap: 8px; }
+  .pr { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .pr .ph { display: flex; align-items: center; gap: 8px; }
+  .pr .pt { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .pr .pd { font-size: 13px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+  .pr .pd.clamp { -webkit-line-clamp: 2; }
+  .pr .pd:not(.clamp) { color: var(--text); }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="/"><span class="logo">U</span>Upwork Jobs</a>
+  <nav><a href="/">Jobs</a><a href="/feeds">Feeds</a><a href="/profiles" class="active">Profiles</a><a href="/stats">Stats</a><a href="/integrations">Integrations</a></nav>
+</div></header>
+<main>
+  <h1>Profiles</h1>
+  <p class="sub">Your Upwork profiles: overview, resume and portfolio, plus the prompts and match score guide used for each.</p>
+  <div class="layout">
+    <div class="card flush plist">
+      <div id="plist"><div class="empty">Loading…</div></div>
+      <div class="new">
+        <input id="new-name" placeholder="New profile name">
+        <button class="btn primary" id="new-add">Add</button>
+      </div>
+      <div id="new-msg" style="padding:0 14px 10px"></div>
+    </div>
+    <div id="editor"><div class="card"><div class="empty">Add a profile on the left to get started.</div></div></div>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // Fit only: client quality (spend, rating, payment) is the same for every profile, so it doesn't belong here.
+  const GUIDE_EXAMPLE = `This profile is for full-stack web apps (React + Node.js).
+
+Deal-breakers (score 1):
+- WordPress, Shopify themes, or no-code builders only
+- Data entry, virtual assistant, or "unpaid test task"
+- Mobile-only apps (native iOS / Android)
+
+Must-haves (score 3 at most without them):
+- React or Next.js on the front end
+- A real backend or API to build, not just UI tweaks
+
+Score higher when:
+- SaaS dashboards, admin panels, or internal tools (5 if it also matches a portfolio piece)
+- API integrations: Stripe, Twilio, Google APIs, OpenAI
+- AWS or Postgres in the stack
+
+Score lower when:
+- Mostly design work (Figma) with little code
+- Legacy stacks: PHP / jQuery maintenance`;
+
+  // Every part of a profile. "text" parts are profile fields; "items" parts are lists.
+  const SECTIONS = {
+    overview: { type: "text", tab: "profile", label: "Profile overview", short: "Overview",
+      hint: "Your Upwork title and overview, as clients see them.",
+      fields: [
+        { name: "title", label: "Upwork profile title", input: true, placeholder: "e.g. Senior Full-Stack Developer | React, Node.js, AWS" },
+        { name: "overview", label: "Overview", placeholder: "Paste your Upwork profile overview here." },
+      ],
+      empty: "Add the title and overview from your Upwork profile.", cta: "Add overview" },
+    quals: { type: "quals", tab: "profile", label: "Qualifications", short: "Qualifications",
+      hint: "Checked against each job's client preferences (location, Job Success Score, talent type, English, languages) without AI. A profile that misses one gets a darker avatar on the Jobs page.",
+      empty: "Add where you are, your JSS and English level, so jobs can be checked against what clients prefer.", cta: "Add qualifications" },
+    resume: { type: "text", tab: "profile", label: "Resume", short: "Resume", upload: true,
+      fields: [{ name: "resume", placeholder: "Paste your resume as text: experience, skills, education, certifications…" }],
+      empty: "Upload a PDF or Word (.docx) file, drop it here, or paste the text.", cta: "Paste text" },
+    portfolio: { type: "items", kind: "portfolio", tab: "profile", label: "Portfolio & case studies", short: "Portfolio",
+      add: "Add item", empty: "Add projects you've done: what the client needed, what you did, and the result.",
+      titleLabel: "Title", titlePh: "e.g. SaaS dashboard for a logistics company",
+      bodyLabel: "Description / case study (optional)", bodyPh: "What the client needed, what you did, the result (numbers if you have them), tech used." },
+    proposal: { type: "items", kind: "proposal_prompt", tab: "writing", label: "Proposal prompts", short: "Proposal prompts",
+      add: "Add prompt", empty: "Add the instructions you use for writing proposals: tone, structure, length, what to mention.",
+      titleLabel: "Prompt name", titlePh: "e.g. Short and direct",
+      bodyLabel: "Prompt", bodyPh: "The instructions for writing a proposal: tone, structure, length, what to mention." },
+    message: { type: "items", kind: "message_prompt", tab: "writing", label: "Message prompts", short: "Message prompts",
+      add: "Add prompt", empty: "Add the instructions you use for client messages, e.g. follow-ups or replies to interview invites.",
+      titleLabel: "Prompt name", titlePh: "e.g. Polite follow-up",
+      bodyLabel: "Prompt", bodyPh: "The instructions for writing a message to a client." },
+    guide: { type: "text", tab: "writing", label: "Match score guide", short: "Score guide", example: GUIDE_EXAMPLE,
+      hint: "How jobs should be scored for this profile: must-haves, deal-breakers, what adds or takes points, and what each score range means.",
+      fields: [{ name: "match_guide", placeholder: GUIDE_EXAMPLE }],
+      empty: "No guide yet. Write your own, or start from an example and change it.", cta: "Write guide" },
+  };
+  const TABS = [
+    { key: "profile", label: "Profile" },
+    { key: "writing", label: "Prompts & scoring" },
+  ];
+
+  let profiles = [];
+  let current = null;   // { profile, items }
+  let tab = "profile";
+  let dirty = {};       // section key -> true while it has unsaved edits
+  let S = {};           // section key -> { key, def, card, editing, form, flash }
+  let panels = {};      // tab key -> element
+  let tabDots = {};
+
+  // ---------- helpers ----------
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(cls, text, onclick) { const b = el("button", "btn " + cls, text); b.onclick = onclick; return b; }
+
+  async function api(path, method = "GET", body) {
+    const r = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
+    return d;
+  }
+
+  function note(box, kind, text) {
+    box.replaceChildren();
+    if (text) box.append(el("div", "note " + kind, text));
+  }
+
+  async function busy(b, label, fn) {
+    const old = b.textContent;
+    b.disabled = true; b.textContent = label;
+    try { await fn(); } finally { b.disabled = false; b.textContent = old; }
+  }
+
+  function ago(iso) {
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso.replace(" ", "T") + "Z")) / 1000));
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.round(s / 60) + "m ago";
+    if (s < 86400) return Math.round(s / 3600) + "h ago";
+    return Math.round(s / 86400) + "d ago";
+  }
+
+  const words = (s) => (s.trim().match(/\S+/g) || []).length;
+  const fmt = (n) => n.toLocaleString();
+  const hasDirty = () => Object.values(dirty).some(Boolean);
+  const okToLeave = () => !hasDirty() || confirm("You have unsaved changes. Discard them?");
+  window.addEventListener("beforeunload", (e) => { if (hasDirty()) e.preventDefault(); });
+
+  // Textareas grow with their text (up to 70% of the window).
+  function autosize(t) {
+    const fit = () => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, innerHeight * 0.7) + "px"; };
+    t.addEventListener("input", fit);
+    requestAnimationFrame(fit);
+  }
+
+  // Long text shows a few lines with "Show more".
+  function preview(text, cls = "preview") {
+    const wrap = el("div");
+    const p = el("div", cls, text);
+    wrap.append(p);
+    if (text.length > 600 || text.split("\n").length > 7) {
+      p.classList.add("clamp");
+      const more = el("button", "linkbtn", "Show more");
+      more.onclick = () => { const c = p.classList.toggle("clamp"); more.textContent = c ? "Show more" : "Show less"; };
+      wrap.append(more);
+    }
+    return wrap;
+  }
+
+  // Ctrl+S / Ctrl+Enter saves the form.
+  function saveKeys(form, save) {
+    form.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "Enter")) { e.preventDefault(); save.click(); }
+      if (e.key === "Escape") { e.preventDefault(); form.querySelector("[data-cancel]")?.click(); }
+    });
+  }
+
+  const itemsOf = (key) => current.items.filter((i) => i.kind === SECTIONS[key].kind);
+  function filled(key) {
+    const d = SECTIONS[key];
+    if (d.type === "quals") return QUALS.some((q) => q.has(current.profile));
+    return d.type === "items" ? itemsOf(key).length > 0 : d.fields.some((f) => current.profile[f.name]);
+  }
+  function statusText(key) {
+    const d = SECTIONS[key];
+    if (d.type === "quals") {
+      const shown = QUALS.filter((q) => !q.onlyIf || q.onlyIf(current.profile));
+      const n = shown.filter((q) => q.has(current.profile)).length;
+      return n ? `${n} of ${shown.length} set` : null;
+    }
+    if (d.type === "items") { const n = itemsOf(key).length; return n ? String(n) : null; }
+    const main = current.profile[d.fields.at(-1).name];
+    return main ? `${fmt(words(main))} words` : filled(key) ? "Started" : null;
+  }
+
+  function setUrl() {
+    const q = new URLSearchParams();
+    if (current) q.set("id", current.profile.id);
+    if (tab !== "profile") q.set("tab", tab);
+    history.replaceState(null, "", "/profiles" + (q.size ? "?" + q : ""));
+  }
+
+  // ---------- profile list ----------
+
+  function meter(done, total) {
+    const m = el("div", "meter");
+    const tr = el("div", "track"), fi = el("div", "fill");
+    fi.style.width = Math.round((done / total) * 100) + "%";
+    tr.append(fi);
+    m.append(tr, el("span", null, `${done}/${total}`));
+    return m;
+  }
+
+  function renderList() {
+    const box = $("plist");
+    box.replaceChildren();
+    if (!profiles.length) { box.append(el("div", "empty", "No profiles yet.")); return; }
+    for (const p of profiles) {
+      const b = el("button", "p" + (current?.profile.id === p.id ? " active" : ""));
+      const parts = [p.has_overview, p.has_quals, p.has_resume, p.portfolio, p.proposal_prompts, p.message_prompts, p.has_guide];
+      const done = parts.filter(Boolean).length;
+      const info = el("div", "pi");
+      info.append(el("div", "n", p.name), el("div", "t", p.title || "No title yet"), meter(done, parts.length));
+      b.append(avatar(p, 34), info);
+      b.onclick = () => { if (current?.profile.id !== p.id && okToLeave()) open(p.id); };
+      box.append(b);
+    }
+  }
+
+  async function loadList() {
+    profiles = (await api("/api/profiles")).profiles;
+    renderList();
+  }
+
+  $("new-add").onclick = () => busy($("new-add"), "Adding…", async () => {
+    if (!okToLeave()) return;
+    try {
+      const { profile } = await api("/api/profiles", "POST", { name: $("new-name").value });
+      $("new-name").value = "";
+      note($("new-msg"), "", null);
+      await loadList();
+      await open(profile.id, "profile");
+    } catch (e) { note($("new-msg"), "err", e.message); }
+  });
+  $("new-name").onkeydown = (e) => { if (e.key === "Enter") $("new-add").click(); };
+
+  // ---------- editor ----------
+
+  async function open(id, toTab) {
+    try {
+      current = await api(`/api/profiles/${id}`);
+    } catch (e) {
+      current = null;
+      $("editor").replaceChildren(Object.assign(el("div", "card"), { textContent: e.message }));
+      setUrl(); renderList();
+      return;
+    }
+    dirty = {};
+    if (toTab) tab = toTab;
+    renderEditor();
+    renderList();
+  }
+
+  // After any save: refresh what depends on the whole profile (header, checklist, list).
+  async function afterChange() {
+    renderHeader();
+    updateDots();
+    await loadList();
+  }
+
+  function renderEditor() {
+    const box = $("editor");
+    box.replaceChildren();
+    S = {}; panels = {}; tabDots = {};
+
+    const head = el("div", "phead");
+    head.id = "phead";
+    box.append(head);
+
+    for (const t of TABS) { panels[t.key] = el("div"); box.append(panels[t.key]); }
+    for (const [key, def] of Object.entries(SECTIONS)) {
+      const card = el("section", "sc");
+      card.id = "sec-" + key;
+      S[key] = { key, def, card, editing: false, form: null, flash: null };
+      if (def.upload) dropZone(S[key]);
+      panels[def.tab].append(card);
+      renderSection(key);
+    }
+    renderHeader();
+    showTab(tab);
+  }
+
+  function renderHeader() {
+    const { profile } = current;
+    const head = $("phead");
+    head.replaceChildren();
+
+    const top = el("div", "ptop");
+    const who = el("div", "who");
+    who.append(el("h2", null, profile.name), el("div", "ttl", profile.title || "No Upwork title yet"));
+    const rename = btn("sm", "Rename", () => {
+      const input = el("input"); input.value = profile.name;
+      const row = el("div", "rename");
+      const msg = el("div");
+      const save = btn("primary sm", "Save", () => busy(save, "…", async () => {
+        try {
+          const r = await api(`/api/profiles/${profile.id}`, "PATCH", { name: input.value });
+          current.profile = r.profile;
+          afterChange();
+        } catch (e) { note(msg, "err", e.message); }
+      }));
+      const cancel = btn("sm", "Cancel", () => renderHeader());
+      input.onkeydown = (e) => { if (e.key === "Enter") save.click(); if (e.key === "Escape") cancel.click(); };
+      row.append(input, save, cancel);
+      who.replaceChildren(row, msg);
+      input.focus(); input.select();
+    });
+    const del = btn("sm danger", "Delete", async () => {
+      if (!confirm(`Delete profile "${profile.name}" with its resume, portfolio, prompts and guide? This can't be undone.`)) return;
+      try { await api(`/api/profiles/${profile.id}`, "DELETE"); } catch (e) { return alert(e.message); }
+      dirty = {}; current = null;
+      await loadList();
+      if (profiles.length) open(profiles[0].id, "profile");
+      else { $("editor").replaceChildren(Object.assign(el("div", "card"), { textContent: "Add a profile on the left to get started." })); setUrl(); }
+    });
+    // Avatar: initials by default; click to use a photo.
+    const setAvatar = async (data) => {
+      try {
+        current.profile = (await api(`/api/profiles/${profile.id}`, "PATCH", { avatar: data })).profile;
+        afterChange();
+      } catch (e) { alert(e.message); }
+    };
+    const avw = el("div", "avwrap");
+    const av = avatar(profile, 56);
+    av.style.cursor = "pointer";
+    av.title = "Click to choose a photo";
+    av.onclick = () => pickAvatar(setAvatar);
+    avw.append(av);
+    if (profile.avatar) {
+      const rm = el("button", "linkbtn", "Remove photo");
+      rm.onclick = () => setAvatar("");
+      avw.append(rm);
+    }
+    top.append(avw, who, el("span", "muted small", `Updated ${ago(profile.updated_at)}`), rename, del);
+    head.append(top);
+
+    // Checklist: what's filled in; click a part to jump to it.
+    const checks = el("div", "checks");
+    const keys = Object.keys(SECTIONS);
+    checks.append(meter(keys.filter(filled).length, keys.length));
+    for (const key of keys) {
+      const on = filled(key);
+      const c = el("button", "chip" + (on ? " on" : ""));
+      c.append(el("span", "ic", on ? "✓" : "○"), SECTIONS[key].short);
+      const n = SECTIONS[key].type === "items" ? itemsOf(key).length : 0;
+      if (n) c.append(el("span", "ic", `(${n})`));
+      c.onclick = () => goTo(key);
+      checks.append(c);
+    }
+    head.append(checks);
+
+    const tabs = el("div", "tabs");
+    for (const t of TABS) {
+      const b = el("button", t.key === tab ? "active" : null, t.label);
+      b.dataset.tab = t.key;
+      const dot = el("span", "dot"); dot.title = "Unsaved changes";
+      tabDots[t.key] = dot;
+      b.append(dot);
+      b.onclick = () => showTab(t.key);
+      tabs.append(b);
+    }
+    head.append(tabs);
+    updateDots();
+  }
+
+  function showTab(key) {
+    tab = key;
+    for (const [k, p] of Object.entries(panels)) p.hidden = k !== key;
+    for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.tab === key);
+    setUrl();
+  }
+
+  function goTo(key) {
+    showTab(SECTIONS[key].tab);
+    const card = S[key].card;
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.classList.add("flash");
+    setTimeout(() => card.classList.remove("flash"), 1200);
+    if (!filled(key) && !S[key].editing && !S[key].form) {
+      if (SECTIONS[key].type === "items") { S[key].form = "new"; renderSection(key); }
+      else startEdit(S[key]);
+    }
+  }
+
+  function updateDots() {
+    for (const t of TABS) {
+      if (!tabDots[t.key]) continue;
+      tabDots[t.key].hidden = !Object.keys(SECTIONS).some((k) => SECTIONS[k].tab === t.key && dirty[k]);
+    }
+  }
+  function setDirty(key, on) { dirty[key] = on; updateDots(); }
+
+  function renderSection(key) {
+    const s = S[key], d = s.def;
+    s.card.replaceChildren();
+    const sh = el("div", "sh");
+    const h = el("h3", null, d.label);
+    const st = statusText(key);
+    h.append(el("span", "badge" + (st ? " ok" : ""), st ?? "Empty"));
+    const acts = el("div", "acts");
+    sh.append(h, acts);
+    s.card.append(sh);
+    if (d.hint) s.card.append(el("p", "hint", d.hint));
+    else sh.style.marginBottom = "10px";
+    s.msg = el("div");
+    if (s.flash) note(s.msg, s.flash[0], s.flash[1]);
+    s.card.append(s.msg);
+    if (d.type === "text") textBody(s, acts);
+    else if (d.type === "quals") qualsBody(s, acts);
+    else itemsBody(s, acts);
+  }
+
+  // ---------- qualifications (checked against client preferences) ----------
+
+  let GEO = { countries: [], states: [], timezones: [] };
+  const BADGES = { "": "None", rising_talent: "Rising Talent", top_rated: "Top Rated", top_rated_plus: "Top Rated Plus", expert_vetted: "Expert-Vetted" };
+  const QUALS = [
+    { name: "country", label: "Country", kind: "select", options: () => [["", "Not set"], ...GEO.countries.map((c) => [c, c])], has: (p) => !!p.country },
+    { name: "state", label: "US state", kind: "select", options: () => [["", "Not set"], ...GEO.states.map((s) => [s, s])], has: (p) => !!p.state,
+      onlyIf: (p) => p.country === "United States", hint: "Some clients want talent from specific states." },
+    { name: "timezone", label: "Time zone", kind: "select", options: () => [["", "Not set"], ...(GEO.timezones ?? []).map((t) => [t, t])], has: (p) => !!p.timezone,
+      hint: "Your working time zone. Shows how far each client is from you, and is checked when a client prefers time zones." },
+    { name: "jss", label: "Job Success Score (%)", kind: "number", placeholder: "e.g. 96 (empty if you have none yet)", has: (p) => p.jss != null,
+      show: (p) => (p.jss != null ? p.jss + "%" : null) },
+    { name: "talent_type", label: "Talent type", kind: "select", options: () => [["", "Not set"], ["independent", "Independent"], ["agency", "Agency"]], has: (p) => !!p.talent_type },
+    { name: "badge", label: "Badge", kind: "select", options: () => Object.entries(BADGES), has: (p) => !!p.badge,
+      hint: "Rising Talent can apply to jobs that welcome it even without the JSS." },
+    { name: "english", label: "English level", kind: "select", options: () => [["", "Not set"], ...["Basic", "Conversational", "Fluent", "Native or Bilingual"].map((x) => [x, x])], has: (p) => !!p.english },
+    { name: "languages", label: "Other languages", kind: "input", placeholder: "e.g. Spanish, Portuguese", has: (p) => !!p.languages },
+  ];
+  const qualValue = (q, p) => {
+    if (q.show) return q.show(p);
+    const v = p[q.name];
+    if (!v) return null;
+    return q.kind === "select" ? (q.options().find(([k]) => k === v)?.[1] ?? v) : v;
+  };
+
+  function qualsBody(s, acts) {
+    const p = current.profile;
+    if (s.editing) return s.card.append(qualsForm(s));
+    if (!filled(s.key)) {
+      const box = el("div", "emptybox", s.def.empty);
+      const btns = el("div", "btns");
+      btns.append(btn("primary", s.def.cta, () => startEdit(s)));
+      box.append(btns);
+      s.card.append(box);
+      return;
+    }
+    acts.append(btn("sm", "Edit", () => startEdit(s)));
+    const view = el("div", "qview");
+    for (const q of QUALS) {
+      if (q.onlyIf && !q.onlyIf(p)) continue;
+      const v = qualValue(q, p);
+      const cell = el("div", "qv" + (v ? "" : " unset"));
+      cell.append(el("div", "k", q.label), el("div", "v", v ?? "Not set"));
+      view.append(cell);
+    }
+    s.card.append(view);
+  }
+
+  function qualsForm(s) {
+    const p = current.profile;
+    const form = el("div", "form");
+    const grid = el("div", "qgrid");
+    const inputs = {};
+    const cells = {};
+    for (const q of QUALS) {
+      let i;
+      if (q.kind === "select") {
+        i = el("select");
+        for (const [v, t] of q.options()) { const o = el("option", null, t); o.value = v; i.append(o); }
+      } else {
+        i = el("input");
+        if (q.kind === "number") { i.type = "number"; i.min = 0; i.max = 100; }
+        i.placeholder = q.placeholder ?? "";
+      }
+      i.value = p[q.name] ?? "";
+      inputs[q.name] = i;
+      const cell = el("div");
+      cell.append(el("label", "f", q.label), i);
+      if (q.hint) cell.append(el("div", "hint", q.hint));
+      cells[q.name] = cell;
+      grid.append(cell);
+    }
+    const showState = () => { cells.state.hidden = inputs.country.value !== "United States"; };
+    inputs.country.addEventListener("change", showState);
+    showState();
+    form.append(grid);
+
+    const state = el("span", "state");
+    const changed = () => {
+      const on = QUALS.some((q) => inputs[q.name].value.trim() !== String(p[q.name] ?? ""));
+      setDirty(s.key, on);
+      state.className = "state" + (on ? " dirty" : "");
+      state.textContent = on ? "Unsaved changes" : "No changes";
+    };
+    for (const i of Object.values(inputs)) { i.addEventListener("input", changed); i.addEventListener("change", changed); }
+
+    const save = btn("primary sm", "Save", () => busy(save, "Saving…", async () => {
+      try {
+        const body = Object.fromEntries(QUALS.map((q) => [q.name, inputs[q.name].value]));
+        current.profile = (await api(`/api/profiles/${p.id}`, "PATCH", body)).profile;
+        stopEdit(s);
+        afterChange();
+      } catch (e) { note(s.msg, "err", e.message); }
+    }));
+    const cancel = btn("sm", "Cancel", () => { if (!dirty[s.key] || confirm("Discard your changes?")) stopEdit(s); });
+    cancel.dataset.cancel = "";
+    const bar = el("div", "bar");
+    bar.append(save, cancel, el("span", "grow"), el("span", "keys", "Ctrl+S to save"), state);
+    form.append(bar);
+    saveKeys(form, save);
+    changed();
+    setTimeout(() => inputs.country.focus());
+    return form;
+  }
+
+  // ---------- avatar ----------
+
+  const initials = (name) => (name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") || "?").toUpperCase();
+  const avatarColor = (id) => `hsl(${(id * 67) % 360} 45% 45%)`;
+  function avatar(p, size) {
+    const a = el("div", "av");
+    a.style.width = a.style.height = size + "px";
+    a.style.fontSize = Math.round(size * 0.38) + "px";
+    if (p.avatar) { const img = el("img"); img.src = p.avatar; img.alt = ""; a.append(img); }
+    else { a.textContent = initials(p.name); a.style.background = avatarColor(p.id); }
+    return a;
+  }
+
+  // Crops the picked image to a square and shrinks it to 160 px, so it's small enough to store.
+  function pickAvatar(onDone) {
+    const file = el("input");
+    file.type = "file"; file.accept = "image/png,image/jpeg,image/webp";
+    file.onchange = () => {
+      const f = file.files[0];
+      if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(img.width, img.height), c = document.createElement("canvas");
+        c.width = c.height = 160;
+        c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 160, 160);
+        URL.revokeObjectURL(img.src);
+        onDone(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => alert("Couldn't read that image.");
+      img.src = URL.createObjectURL(f);
+    };
+    file.click();
+  }
+
+  // ---------- text parts (overview, resume, guide) ----------
+
+  function startEdit(s, preset) {
+    s.editing = true;
+    s.preset = preset;
+    renderSection(s.key);
+  }
+
+  function stopEdit(s) {
+    s.editing = false; s.preset = null; s.flash = null;
+    setDirty(s.key, false);
+    renderSection(s.key);
+  }
+
+  function textBody(s, acts) {
+    const d = s.def, p = current.profile;
+    const uploadBtn = d.upload ? btn("sm", "Upload file", () => pickFile(s, uploadBtn)) : null;
+
+    if (s.editing) return s.card.append(textForm(s, uploadBtn));
+
+    if (!filled(s.key)) {
+      const box = el("div", "emptybox", d.empty);
+      const btns = el("div", "btns");
+      if (d.upload) btns.append(btn("primary", "Upload PDF / Word", () => pickFile(s, btns.firstChild)));
+      btns.append(btn(d.upload ? "" : "primary", d.cta, () => startEdit(s)));
+      if (d.example) btns.append(btn("", "Start from example", () => startEdit(s, { [d.fields[0].name]: d.example })));
+      box.append(btns);
+      s.card.append(box);
+      return;
+    }
+
+    if (uploadBtn) acts.append(uploadBtn);
+    acts.append(btn("sm", "Edit", () => startEdit(s)));
+    for (const f of d.fields) {
+      if (!p[f.name]) continue;
+      s.card.append(f.input ? el("div", "lead", p[f.name]) : preview(p[f.name]));
+    }
+  }
+
+  function textForm(s, uploadBtn) {
+    const d = s.def, p = current.profile;
+    const form = el("div", "form");
+    const inputs = {};
+    for (const f of d.fields) {
+      if (f.label) form.append(el("label", "f", f.label));
+      const i = el(f.input ? "input" : "textarea");
+      i.value = s.preset?.[f.name] ?? p[f.name] ?? "";
+      i.placeholder = f.placeholder ?? "";
+      if (!f.input) autosize(i);
+      inputs[f.name] = i;
+      form.append(i);
+    }
+    s.inputs = inputs;
+    const main = inputs[d.fields.at(-1).name];
+
+    const count = el("span", "count");
+    const state = el("span", "state");
+    const changed = () => {
+      const on = d.fields.some((f) => inputs[f.name].value.trim() !== (p[f.name] ?? ""));
+      setDirty(s.key, on);
+      state.className = "state" + (on ? " dirty" : "");
+      state.textContent = on ? "Unsaved changes" : "No changes";
+      count.textContent = `${fmt(main.value.length)} chars · ${fmt(words(main.value))} words`;
+    };
+    for (const i of Object.values(inputs)) i.addEventListener("input", changed);
+
+    const save = btn("primary sm", "Save", () => busy(save, "Saving…", async () => {
+      try {
+        const body = Object.fromEntries(d.fields.map((f) => [f.name, inputs[f.name].value]));
+        current.profile = (await api(`/api/profiles/${p.id}`, "PATCH", body)).profile;
+        stopEdit(s);
+        afterChange();
+      } catch (e) { note(s.msg, "err", e.message); }
+    }));
+    const cancel = btn("sm", "Cancel", () => { if (!dirty[s.key] || confirm("Discard your changes?")) stopEdit(s); });
+    cancel.dataset.cancel = "";
+    const bar = el("div", "bar");
+    bar.append(save, cancel);
+    if (uploadBtn) bar.append(uploadBtn);
+    bar.append(el("span", "grow"), count, el("span", "keys", "· Ctrl+S to save"), state);
+    form.append(bar);
+    saveKeys(form, save);
+    changed();
+    setTimeout(() => Object.values(inputs)[0].focus());
+    return form;
+  }
+
+  // ---------- resume upload ----------
+
+  function pickFile(s, b) {
+    const file = el("input");
+    file.type = "file"; file.accept = ".pdf,.docx,.doc,.txt,.md";
+    file.onchange = () => useFile(s, file.files[0], b);
+    file.click();
+  }
+
+  function dropZone(s) {
+    s.card.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); s.card.classList.add("drop"); } });
+    s.card.addEventListener("dragleave", (e) => { if (!s.card.contains(e.relatedTarget)) s.card.classList.remove("drop"); });
+    s.card.addEventListener("drop", (e) => {
+      s.card.classList.remove("drop");
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault();
+      useFile(s, e.dataTransfer.files[0]);
+    });
+  }
+
+  // The server pulls the text out of the file; it opens in the editor to check before saving.
+  async function useFile(s, fl, b) {
+    if (!fl) return;
+    const field = s.def.fields[0].name;
+    const existing = s.editing ? s.inputs[field].value : current.profile[field];
+    if (existing.trim() && !confirm(`Replace the current resume text with the text from "${fl.name}"?`)) return;
+    const run = async () => {
+      try {
+        const r = await fetch(`/api/resume/extract?name=${encodeURIComponent(fl.name)}`, { method: "POST", body: fl });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || `Upload failed (${r.status})`);
+        s.flash = ["ok", `Text loaded from "${fl.name}". Check it (columns or tables may come out in a different order), then Save.`];
+        if (s.editing) {
+          s.inputs[field].value = d.text;
+          s.inputs[field].dispatchEvent(new Event("input"));
+          note(s.msg, ...s.flash);
+        } else startEdit(s, { [field]: d.text });
+      } catch (e) { note(s.msg, "err", e.message); }
+    };
+    if (b && b.isConnected) await busy(b, "Reading file…", run);
+    else { note(s.msg, "ok", `Reading "${fl.name}"…`); await run(); }
+  }
+
+  // ---------- list parts (portfolio, prompts) ----------
+
+  function itemsBody(s, acts) {
+    const d = s.def;
+    const items = itemsOf(s.key);
+    if (s.form !== "new" && items.length) acts.append(btn("sm primary", "+ " + d.add, () => { s.form = "new"; renderSection(s.key); }));
+
+    const isPortfolio = d.kind === "portfolio";
+    const wrap = el("div", isPortfolio ? "pgrid" : "plist2");
+    if (s.form === "new") wrap.append(itemForm(s, null));
+    if (!items.length && s.form !== "new") {
+      const box = el("div", "emptybox", d.empty);
+      const btns = el("div", "btns");
+      btns.append(btn("primary", "+ " + d.add, () => { s.form = "new"; renderSection(s.key); }));
+      box.append(btns);
+      s.card.append(box);
+      return;
+    }
+    for (const i of items) wrap.append(s.form === i.id ? itemForm(s, i) : (isPortfolio ? portfolioCard(s, i) : promptRow(s, i)));
+    s.card.append(wrap);
+  }
+
+  function removeBtn(s, i) {
+    return btn("sm danger", "Remove", async () => {
+      if (!confirm(`Remove "${i.title}"?`)) return;
+      try { await api(`/api/items/${i.id}`, "DELETE"); } catch (e) { return alert(e.message); }
+      current.items = current.items.filter((x) => x.id !== i.id);
+      renderSection(s.key);
+      afterChange();
+    });
+  }
+  const editBtn = (s, i) => btn("sm", "Edit", () => { s.form = i.id; renderSection(s.key); });
+
+  function portfolioCard(s, i) {
+    const c = el("div", "pc");
+    c.append(el("div", "pt", i.title));
+    if (i.url) {
+      const a = el("a", "pl");
+      try { a.textContent = new URL(i.url).hostname.replace(/^www\./, ""); } catch { a.textContent = i.url; }
+      a.href = i.url; a.target = "_blank"; a.rel = "noreferrer";
+      c.append(a);
+    }
+    if (i.body) {
+      const pd = el("div", "pd clamp", i.body);
+      c.append(pd);
+      if (i.body.length > 160 || i.body.split("\n").length > 3) {
+        const more = el("button", "linkbtn", "Show more");
+        more.onclick = () => { const k = pd.classList.toggle("clamp"); more.textContent = k ? "Show more" : "Show less"; };
+        c.append(more);
+      }
+    }
+    const f = el("div", "pf");
+    f.append(editBtn(s, i), removeBtn(s, i));
+    c.append(f);
+    return c;
+  }
+
+  function promptRow(s, i) {
+    const r = el("div", "pr");
+    const h = el("div", "ph");
+    h.append(el("div", "pt", i.title));
+    const copy = btn("sm", "Copy", async () => {
+      try { await navigator.clipboard.writeText(i.body); copy.textContent = "Copied ✓"; }
+      catch { copy.textContent = "Couldn't copy"; }
+      setTimeout(() => (copy.textContent = "Copy"), 1500);
+    });
+    h.append(copy, editBtn(s, i), removeBtn(s, i));
+    const pd = el("div", "pd clamp", i.body);
+    pd.onclick = () => pd.classList.toggle("clamp");
+    r.append(h, pd);
+    return r;
+  }
+
+  // Add form when item is null, edit form otherwise.
+  function itemForm(s, item) {
+    const d = s.def;
+    const form = el("div", "form");
+    const title = el("input"); title.value = item?.title ?? ""; title.placeholder = d.titlePh;
+    const body = el("textarea"); body.value = item?.body ?? ""; body.placeholder = d.bodyPh;
+    autosize(body);
+    let url = null;
+    const cell = (label, input) => { const x = el("div"); x.append(el("label", "f", label), input); return x; };
+    if (d.kind === "portfolio") {
+      url = el("input"); url.value = item?.url ?? ""; url.placeholder = "https://… (optional)";
+      const g = el("div", "grid2");
+      g.append(cell(d.titleLabel, title), cell("Link", url));
+      form.append(g);
+    } else form.append(cell(d.titleLabel, title));
+    form.append(el("label", "f", d.bodyLabel), body);
+
+    const formKey = s.key;
+    const orig = JSON.stringify([title.value, body.value, url?.value ?? ""]);
+    const track = () => setDirty(formKey, JSON.stringify([title.value, body.value, url?.value ?? ""]) !== orig);
+    for (const i of [title, body, url]) i?.addEventListener("input", track);
+
+    const msg = el("div");
+    const close = () => { s.form = null; setDirty(formKey, false); renderSection(s.key); };
+    const save = btn("primary sm", item ? "Save" : "Add", () => busy(save, "Saving…", async () => {
+      const data = { title: title.value, body: body.value, ...(url ? { url: url.value } : {}) };
+      try {
+        if (item) {
+          const r = await api(`/api/items/${item.id}`, "PATCH", data);
+          current.items = current.items.map((x) => (x.id === item.id ? r.item : x));
+        } else {
+          const r = await api(`/api/profiles/${current.profile.id}/items`, "POST", { kind: d.kind, ...data });
+          current.items.push(r.item);
+        }
+        close();
+        afterChange();
+      } catch (e) { note(msg, "err", e.message); }
+    }));
+    const cancel = btn("sm", "Cancel", () => { if (!dirty[formKey] || confirm("Discard your changes?")) close(); });
+    cancel.dataset.cancel = "";
+    const bar = el("div", "bar");
+    bar.append(save, cancel, el("span", "grow"), el("span", "keys", "Ctrl+S to save · Esc to cancel"));
+    form.append(bar, msg);
+    saveKeys(form, save);
+    setTimeout(() => title.focus());
+    return form;
+  }
+
+  // ---------- start ----------
+
+  (async () => {
+    try { [GEO] = await Promise.all([api("/api/geo"), loadList()]); } catch { $("plist").replaceChildren(el("div", "empty", "Can't reach the app. Is npm start running?")); return; }
+    const q = new URLSearchParams(location.search);
+    const id = Number(q.get("id")) || profiles[0]?.id;
+    if (TABS.some((t) => t.key === q.get("tab"))) tab = q.get("tab");
+    if (id) open(id);
+  })();
+</script>
+</body>
+</html>
